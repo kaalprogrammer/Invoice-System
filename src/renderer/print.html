@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Invoice Preview</title>
+  <link rel="stylesheet" href="print.css" />
+  <style id="pageStyle"></style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <span id="tbTitle">Invoice</span>
+    <div>
+      <button id="btnPrint" class="primary">🖨 Print</button>
+      <button id="btnPdf">Save PDF</button>
+      <button id="btnClose">Close</button>
+    </div>
+  </div>
+  <div id="sheet"></div>
+
+  <script src="common.js"></script>
+  <script src="invoice-render.js"></script>
+  <script src="print.js"></script>
+</body>
+</html>

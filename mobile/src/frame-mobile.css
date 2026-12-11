@@ -1,0 +1,29 @@
+/* Android styles for overlay pages: print preview, tutorial, developer details. */
+
+/* ---- print preview */
+.is-mobile .toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+.is-mobile .toolbar > div { display: flex; gap: 6px; flex-wrap: wrap; }
+.is-mobile .toolbar button { margin: 0; padding: 9px 14px; font-size: 15px; }
+.is-mobile #tbTitle { font-size: 13px; }
+body.m-fit #sheet { zoom: var(--fit, 1); padding: 10px 0; }
+
+/* While html2pdf captures the page: no shadow, no gaps, exactly one page tall. */
+.m-pdf #sheet { padding: 0; }
+.m-pdf .a4 { box-shadow: none; margin: 0; min-height: 296mm; }
+.m-pdf .thermal { box-shadow: none; margin: 0; }
+
+/* ---- tutorial: contents list becomes a top strip */
+@media (max-width: 900px) {
+  body.is-mobile:has(.toc) { flex-direction: column; }
+  .is-mobile .toc { width: 100%; max-height: 38vh; flex-shrink: 0; }
+  .is-mobile .toc nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+  .is-mobile .toc nav a { background: rgba(255,255,255,.06); }
+  body.is-mobile:has(.toc) main { padding: 4px 14px 70px; }
+  body.is-mobile:has(.toc) main table { display: block; overflow-x: auto; }
+}
+
+.m-close {
+  position: fixed; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 50;
+  padding: 11px 18px; border: 0; border-radius: 24px; background: #1f5fbf; color: #fff;
+  font: 600 15px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3);
+}

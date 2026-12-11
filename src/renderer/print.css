@@ -1,0 +1,168 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: #e9ecf1; color: #111;
+  font: 12px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Toolbar ---------- */
+.toolbar {
+  position: sticky; top: 0; z-index: 10; display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 16px; background: #17223b; color: #fff; font-size: 14px;
+}
+.toolbar button {
+  font: inherit; margin-left: 6px; padding: 6px 14px; border-radius: 5px; cursor: pointer;
+  border: 1px solid #4a5672; background: #24304d; color: #fff;
+}
+.toolbar button.primary { background: #1f5fbf; border-color: #1f5fbf; }
+
+#sheet { padding: 20px 0; }
+
+/* ---------- A4 ---------- */
+.a4 {
+  width: 210mm; min-height: 297mm; margin: 0 auto; padding: 12mm; background: #fff;
+  box-shadow: 0 2px 12px rgba(0,0,0,.15); display: flex; flex-direction: column;
+}
+.inv-head { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--accent, #1f3b6e); }
+.company { display: flex; gap: 14px; align-items: flex-start; }
+.company .logo { width: 80px; max-height: 80px; object-fit: contain; }
+.company h1 { margin: 0 0 4px; font-size: 20px; color: var(--accent, #1f3b6e); }
+.meta { text-align: right; }
+.meta h2 { margin: 0 0 8px; font-size: 18px; letter-spacing: 1px; color: var(--accent, #1f3b6e); }
+.meta table { margin-left: auto; border-collapse: collapse; }
+.meta td { padding: 2px 0 2px 12px; }
+.meta td:first-child { color: #555; }
+
+.bill-to { padding: 10px 0; border-bottom: 1px solid #ccc; }
+.bill-to .label { font-size: 10px; text-transform: uppercase; color: #666; letter-spacing: .5px; }
+.bill-to .cname { font-weight: 600; font-size: 14px; }
+
+table.items { width: 100%; border-collapse: collapse; margin-top: 12px; }
+table.items th {
+  background: var(--accent, #1f3b6e); color: #fff; font-weight: 600; padding: 6px; text-align: left; font-size: 11px;
+}
+table.items th.num { text-align: right; }
+table.items td { padding: 6px; border-bottom: 1px solid #e3e6ec; vertical-align: top; }
+table.items tbody tr:nth-child(even) td { background: #f7f9fc; }
+table.items tfoot td { font-weight: 600; border-top: 1px solid var(--accent, #1f3b6e); border-bottom: 1px solid var(--accent, #1f3b6e); }
+.sn { width: 28px; text-align: center; }
+.pname { font-weight: 600; }
+.pdesc { color: #555; font-size: 11px; }
+
+.summary { display: flex; gap: 20px; margin-top: 14px; }
+.summary .left { flex: 1; }
+.summary .right { width: 280px; }
+.words { padding: 8px; background: #f3f6fb; border-left: 3px solid var(--accent, #1f3b6e); margin-bottom: 10px; }
+.block { margin-top: 10px; }
+.terms { font-size: 11px; color: #444; }
+table.tax-summary { width: 100%; border-collapse: collapse; font-size: 11px; }
+table.tax-summary th, table.tax-summary td { border: 1px solid #ccd3de; padding: 4px 6px; }
+table.tax-summary th { background: #eef2f8; text-align: left; }
+table.tax-summary th.num { text-align: right; }
+table.totals { width: 100%; border-collapse: collapse; }
+table.totals td { padding: 4px 0; }
+table.totals .grand td {
+  border-top: 2px solid var(--accent, #1f3b6e); padding-top: 8px; font-size: 15px; font-weight: 700; color: var(--accent, #1f3b6e);
+}
+table.totals .paid-row td { padding-top: 8px; }
+table.totals .due td { font-weight: 700; }
+.stamp {
+  display: inline-block; margin-bottom: 8px; padding: 3px 12px; border: 2px solid; border-radius: 4px;
+  font-weight: 800; font-size: 13px; letter-spacing: 1.5px; transform: rotate(-3deg);
+}
+.stamp.paid { color: #1b7a3d; }
+.stamp.partial { color: #b86e00; }
+.stamp.unpaid { color: #b42727; }
+.sign { margin-top: 40px; text-align: right; }
+.sign-line { margin-top: 40px; border-top: 1px solid #444; display: inline-block; padding-top: 4px; min-width: 160px; text-align: center; }
+footer { margin-top: auto; padding-top: 16px; text-align: center; font-weight: 600; color: var(--accent, #1f3b6e); }
+.gen { text-align: center; font-size: 10px; color: #888; margin-top: 4px; }
+
+/* ---------- Thermal 80mm ---------- */
+.thermal {
+  width: 80mm; margin: 0 auto; padding: 4mm; background: #fff; color: #000;
+  font: 11px/1.35 "Courier New", ui-monospace, monospace; box-shadow: 0 2px 12px rgba(0,0,0,.15);
+}
+.t-center { text-align: center; }
+.t-logo { max-width: 40mm; max-height: 20mm; object-fit: contain; filter: grayscale(1); }
+.t-company { font-size: 15px; font-weight: 700; }
+.t-title { margin: 6px 0; font-weight: 700; letter-spacing: 1px; }
+.t-row { display: flex; justify-content: space-between; gap: 8px; }
+.t-item { margin-bottom: 4px; }
+.t-name { font-weight: 700; }
+.t-desc { font-size: 10px; }
+.t-sep { border-top: 1px dashed #000; margin: 6px 0; }
+.t-grand { font-size: 14px; font-weight: 700; margin-top: 4px; }
+.t-footer { margin-top: 8px; font-weight: 700; }
+.t-status { margin-top: 4px; font-weight: 700; }
+
+/* ---------- Layout options ---------- */
+.a4.fs-small { font-size: 11px; }
+.a4.fs-large { font-size: 13.5px; }
+.a4.fs-large .company h1 { font-size: 23px; }
+.thermal.fs-small { font-size: 10px; }
+.thermal.fs-large { font-size: 12.5px; }
+
+.a4.logo-small .company .logo { width: 56px; max-height: 56px; }
+.a4.logo-large .company .logo { width: 110px; max-height: 110px; }
+
+.a4.logo-right .inv-head { flex-direction: row-reverse; }
+.a4.logo-right .company { flex-direction: row-reverse; text-align: right; }
+.a4.logo-right .meta { text-align: left; }
+.a4.logo-right .meta table { margin-left: 0; }
+.a4.logo-right .meta td { padding: 2px 12px 2px 0; }
+
+.a4.logo-center .inv-head { flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.a4.logo-center .company { flex-direction: column; align-items: center; gap: 8px; }
+.a4.logo-center .meta { text-align: center; }
+.a4.logo-center .meta table { margin: 0 auto; }
+
+/* Template: Modern (coloured header band) */
+.a4.tpl-modern .inv-head {
+  background: var(--accent); color: #fff; padding: 16px 18px; border-radius: 8px; border-bottom: 0;
+}
+.a4.tpl-modern .company h1, .a4.tpl-modern .meta h2 { color: #fff; }
+.a4.tpl-modern .meta td:first-child { color: rgba(255,255,255,.75); }
+.a4.tpl-modern .company .logo { background: #fff; border-radius: 6px; padding: 4px; }
+.a4.tpl-modern .stamp { background: #fff; }
+.a4.tpl-modern .bill-to { border-bottom: 0; }
+.a4.tpl-modern table.items th:first-child { border-radius: 6px 0 0 6px; }
+.a4.tpl-modern table.items th:last-child { border-radius: 0 6px 6px 0; }
+.a4.tpl-modern table.items tbody tr:nth-child(even) td { background: var(--accent-6, #f3f5f9); }
+.a4.tpl-modern .words { background: var(--accent-8, #eff2f7); border-left: 0; border-radius: 6px; }
+
+/* Template: Minimal (black & white, ink saving) */
+.a4.tpl-minimal .inv-head { border-bottom: 1px solid #222; }
+.a4.tpl-minimal .company h1 { color: #111; }
+.a4.tpl-minimal table.items th { background: none; color: #111; border-bottom: 1.5px solid #111; }
+.a4.tpl-minimal table.items tbody tr:nth-child(even) td { background: none; }
+.a4.tpl-minimal table.items tfoot td { border-color: #111; }
+.a4.tpl-minimal .words { background: none; border-left: 2px solid #999; }
+.a4.tpl-minimal table.totals .grand td { color: #111; border-top-color: #111; }
+.a4.tpl-minimal footer { color: #333; }
+
+/* QR code */
+.qr-box {
+  display: flex; gap: 12px; align-items: center; margin: 10px 0; padding: 8px 10px;
+  border: 1px solid #dde2ea; border-radius: 6px; width: fit-content; max-width: 100%;
+}
+.qr-box img { width: 110px; height: 110px; object-fit: contain; image-rendering: pixelated; }
+.qr-box.qr-small img { width: 80px; height: 80px; }
+.qr-box.qr-large img { width: 140px; height: 140px; }
+.qr-box b { display: block; font-size: 13px; margin-bottom: 2px; }
+.qr-box div div { font-size: 11px; color: #444; }
+.t-qr img { width: 36mm; height: 36mm; object-fit: contain; margin: 2px 0; image-rendering: pixelated; }
+.t-qr.qr-small img { width: 28mm; height: 28mm; }
+.t-qr.qr-large img { width: 44mm; height: 44mm; }
+.bank { font-size: 11px; }
+
+/* ---------- Print ---------- */
+@media print {
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  #sheet { padding: 0; }
+  .a4 { width: auto; min-height: auto; padding: 0; box-shadow: none; margin: 0; }
+  .thermal { box-shadow: none; margin: 0; width: 72mm; padding: 2mm 0; }
+  table.items tr { page-break-inside: avoid; }
+}

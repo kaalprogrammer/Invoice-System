@@ -1,0 +1,52 @@
+{
+  "name": "kismat-billing",
+  "version": "1.1.0",
+  "description": "Invoice System - GST invoice generator for Indian outlet stores (Electron + SQLite3)",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:linux": "electron . --no-sandbox",
+    "rebuild": "electron-rebuild -f -w sqlite3",
+    "dist": "electron-builder",
+    "desktop:install": "node scripts/desktop-entry.js",
+    "desktop:remove": "node scripts/desktop-entry.js --remove",
+    "reset-pin": "node scripts/reset-pin.js"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "build": {
+    "appId": "com.kismat.invoicesystem",
+    "productName": "Invoice System",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Office",
+      "executableName": "invoice-system"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.png"
+    },
+    "directories": {
+      "buildResources": "build"
+    }
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "sqlite3": "^5.1.7"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^33.4.11",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Invoice System</title>
+  <link rel="icon" href="../assets/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="is-locked">
+  <!-- ================= LOCK SCREEN (shown until the PIN check passes) ================= -->
+  <div id="lockScreen" class="lock-screen" role="dialog" aria-label="App locked">
+    <div class="lock-card" tabindex="-1" id="lockCard">
+      <img src="../assets/icon.png" alt="" class="lock-logo" />
+      <h1>Invoice System</h1>
+      <div class="lock-company" id="lockCompany"></div>
+      <p class="lock-prompt" id="lockPrompt">Enter your 4-digit PIN to unlock</p>
+      <div class="pin-dots" id="pinDots"><span></span><span></span><span></span><span></span></div>
+      <div class="lock-msg" id="lockMsg">&nbsp;</div>
+      <div class="keypad" id="keypad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" data-k="clear" class="fn">Clear</button><button type="button" data-k="0">0</button><button type="button" data-k="back" class="fn" title="Delete">⌫</button>
+      </div>
+      <small class="lock-help">Forgot your PIN? Contact the developer (Help → Developer Details).</small>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="../assets/icon.png" alt="Invoice System" />
+      <div class="brand-text">
+        <span class="app-name">Invoice System</span>
+        <span id="brandCompany" class="company-name"></span>
+      </div>
+    </div>
+    <nav>
+      <button class="nav-btn active" data-view="home">🏠 Home</button>
+      <button class="nav-btn" data-view="invoice">➕ New Invoice</button>
+      <button class="nav-btn" data-view="list">📄 Invoices</button>
+      <button class="nav-btn" data-view="products">📦 Products</button>
+      <button class="nav-btn" data-view="company">⚙️ Company Settings</button>
+    </nav>
+    <button class="lock-btn" id="btnLock" title="Lock the app (Ctrl+L)">🔒 Lock App</button>
+    <div class="sidebar-foot" id="taxModeBadge"></div>
+  </aside>
+
+  <main>
+    <!-- ================= HOME (dashboard) ================= -->
+    <section id="view-home" class="view active">
+      <div class="h-hero">
+        <div class="h-hero-top">
+          <div class="h-hello">
+            <small id="hGreet">Welcome</small>
+            <h2 id="hCompany">Invoice System</h2>
+            <span id="hDate"></span>
+          </div>
+          <img src="../assets/icon.png" alt="" class="h-logo" id="hLogo" />
+        </div>
+        <div class="h-today">
+          <small>Today's sales</small>
+          <b id="hToday">₹ 0.00</b>
+          <span id="hTodayCount">No invoices yet today</span>
+        </div>
+        <button type="button" class="h-cta" data-go="invoice"><span>＋</span> New Invoice</button>
+      </div>
+
+      <div class="h-setup" id="hSetup" hidden>
+        <b>Finish setting up your store</b>
+        <span>Add your store name, address and GSTIN so they print on invoices.</span>
+        <button type="button" class="btn primary small" data-go="company">Open Company Settings</button>
+      </div>
+
+      <div class="h-stats">
+        <button type="button" class="h-stat" data-go="list">
+          <span class="h-ico blue">📈</span><small>This month</small><b id="hMonth">₹ 0</b><em id="hMonthCount">0 invoices</em>
+        </button>
+        <button type="button" class="h-stat" data-go="list">
+          <span class="h-ico green">✅</span><small>Collected this month</small><b id="hCollected">₹ 0</b><em>payments received</em>
+        </button>
+        <button type="button" class="h-stat" data-go="due">
+          <span class="h-ico amber">⏳</span><small>Balance due</small><b id="hDue">₹ 0</b><em id="hDueCount">0 invoices</em>
+        </button>
+        <button type="button" class="h-stat" data-go="products">
+          <span class="h-ico violet">📦</span><small>Products</small><b id="hProducts">0</b><em>in your list</em>
+        </button>
+      </div>
+
+      <div class="h-cols">
+        <div>
+          <h3 class="h-sec">Quick actions</h3>
+          <div class="h-actions">
+            <button type="button" data-go="invoice"><span class="h-ico blue">🧾</span>New Invoice</button>
+            <button type="button" data-go="list"><span class="h-ico teal">📄</span>Invoices</button>
+            <button type="button" data-go="due"><span class="h-ico amber">💰</span>Collect Due</button>
+            <button type="button" data-go="products"><span class="h-ico violet">📦</span>Products</button>
+            <button type="button" data-go="company"><span class="h-ico slate">⚙️</span>Settings</button>
+            <button type="button" data-go="backup"><span class="h-ico green">🛡️</span>Backup</button>
+          </div>
+        </div>
+        <div>
+          <h3 class="h-sec">Recent invoices <button type="button" class="h-link" data-go="list">See all</button></h3>
+          <div class="h-recent" id="hRecent"><div class="h-empty">Loading…</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= NEW / EDIT INVOICE ================= -->
+    <section id="view-invoice" class="view">
+      <header class="view-head">
+        <h1 id="invoiceTitle">New Invoice</h1>
+        <div class="actions">
+          <button class="btn ghost" id="btnResetInvoice">Clear</button>
+          <button class="btn" id="btnSaveInvoice">Save</button>
+          <button class="btn primary" id="btnSavePrint">Save &amp; Print</button>
+        </div>
+      </header>
+
+      <div class="card grid-4">
+        <label>Invoice No
+          <input id="invNo" disabled />
+        </label>
+        <label>Invoice Date
+          <input type="date" id="invDate" />
+        </label>
+        <label>Customer Name
+          <input id="custName" placeholder="Walk-in Customer" />
+        </label>
+        <label>Mobile
+          <input id="custPhone" inputmode="tel" maxlength="15" />
+        </label>
+        <label class="span-2">Customer Address
+          <input id="custAddress" />
+        </label>
+        <label>Customer GSTIN
+          <input id="custGstin" maxlength="15" class="upper" placeholder="Optional (B2B)" />
+        </label>
+        <label class="check">
+          <input type="checkbox" id="invIgst" />
+          Inter-state supply (IGST)
+        </label>
+      </div>
+
+      <div class="card">
+        <table class="items" id="itemsTable">
+          <thead>
+            <tr>
+              <th class="c-sn">#</th>
+              <th>Product Name *</th>
+              <th>Description</th>
+              <th class="c-num">Unit Price (₹)</th>
+              <th class="c-qty">Qty</th>
+              <th class="c-num">Subtotal (₹)</th>
+              <th class="c-tax line-only">GST %</th>
+              <th class="c-num line-only">Tax (₹)</th>
+              <th class="c-num line-only">Total (₹)</th>
+              <th class="c-del"></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <button class="btn ghost small" id="btnAddRow">+ Add Item (Ctrl+Enter)</button>
+      </div>
+
+      <div class="bottom">
+        <div class="left-col">
+          <div class="card payment-card" id="payNew">
+            <h2>Payment</h2>
+            <div class="seg" id="paySeg">
+              <label><input type="radio" name="payStatus" value="unpaid" /><span>Unpaid</span></label>
+              <label><input type="radio" name="payStatus" value="partial" /><span>Partial Paid</span></label>
+              <label><input type="radio" name="payStatus" value="paid" checked /><span>Paid</span></label>
+            </div>
+            <div class="grid-3 pay-fields">
+              <label>Amount Received (₹)
+                <input type="number" id="payAmount" min="0" step="0.01" />
+              </label>
+              <label>Payment Mode
+                <select id="payMode"></select>
+              </label>
+              <label>Reference
+                <input id="payRef" placeholder="UPI Txn / Cheque no." />
+              </label>
+            </div>
+            <div class="pay-balance" id="payBalance"></div>
+          </div>
+          <div class="card payment-card" id="payEdit" hidden>
+            <h2>Payment</h2>
+            <div id="payEditInfo"></div>
+            <small class="muted">Add or remove payments with the <b>Payment</b> button in the Invoices list.</small>
+          </div>
+          <div class="card notes">
+            <label>Notes (printed on invoice)
+              <textarea id="invNotes" rows="3"></textarea>
+            </label>
+          </div>
+        </div>
+        <div class="card totals">
+          <div class="row invoice-only">
+            <span>GST Rate (whole invoice)</span>
+            <select id="invTaxRate"></select>
+          </div>
+          <div class="row"><span>Subtotal</span><b id="tSubtotal">0.00</b></div>
+          <div id="tTaxRows"></div>
+          <div class="row"><span>Round Off</span><b id="tRound">0.00</b></div>
+          <div class="row grand"><span>Grand Total</span><b id="tGrand">₹ 0.00</b></div>
+          <div class="words" id="tWords"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= INVOICE LIST ================= -->
+    <section id="view-products" class="view">
+      <header class="view-head">
+        <h1>Products</h1>
+        <div class="actions filters">
+          <input id="pSearch" placeholder="Search name or SKU" />
+          <button class="btn primary" id="btnAddProduct">+ Add Product</button>
+        </div>
+      </header>
+      <div class="card">
+        <table class="list">
+          <thead>
+            <tr><th>Product Name</th><th>SKU</th><th class="c-num">Sales Price (₹)</th>
+              <th class="c-num">Used in Invoices</th><th></th></tr>
+          </thead>
+          <tbody id="productBody"></tbody>
+          <tfoot><tr><td colspan="5"><span id="productCount">0</span> products</td></tr></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section id="view-list" class="view">
+      <header class="view-head">
+        <h1>Invoices</h1>
+        <div class="actions filters">
+          <input id="fSearch" placeholder="Search no / customer / mobile" />
+          <select id="fStatus" title="Payment status">
+            <option value="">All statuses</option>
+            <option value="due">Balance due (Unpaid + Partial)</option>
+            <option value="unpaid">Unpaid</option>
+            <option value="partial">Partial Paid</option>
+            <option value="paid">Paid</option>
+          </select>
+          <input type="date" id="fFrom" title="From date" />
+          <input type="date" id="fTo" title="To date" />
+        </div>
+      </header>
+      <div class="card">
+        <table class="list">
+          <thead>
+            <tr>
+              <th>Invoice No</th><th>Date</th><th>Customer</th><th>Mobile</th>
+              <th class="c-num">Tax</th><th class="c-num">Total</th><th class="c-num">Paid</th>
+              <th class="c-num">Balance</th><th>Status</th><th></th>
+            </tr>
+          </thead>
+          <tbody id="listBody"></tbody>
+          <tfoot>
+            <tr><td colspan="4">Total (<span id="listCount">0</span> invoices)</td>
+              <td class="c-num" id="listTax"></td><td class="c-num" id="listTotal"></td>
+              <td class="c-num" id="listPaid"></td><td class="c-num" id="listBal"></td><td colspan="2"></td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= COMPANY SETTINGS ================= -->
+    <section id="view-company" class="view">
+      <header class="view-head">
+        <h1>Company Settings</h1>
+        <div class="actions">
+          <button class="btn" id="btnTogglePreview" title="Show or hide the live invoice preview">👁 Hide Preview</button>
+          <button class="btn" id="btnFullPreview" title="Open the sample invoice in the print window to print or save a test PDF">📄 Full Preview / Test PDF</button>
+          <button class="btn primary" id="btnSaveCompany">Save Settings</button>
+        </div>
+      </header>
+
+      <div class="settings-wrap" id="settingsWrap">
+      <form id="companyForm" autocomplete="off">
+        <div class="card">
+          <h2>Company Details</h2>
+          <div class="company-top">
+            <div class="logo-box">
+              <div class="logo-preview" id="logoPreview"><span>No logo</span></div>
+              <div class="logo-btns">
+                <button type="button" class="btn small" id="btnPickLogo">Upload Logo</button>
+                <button type="button" class="btn ghost small" id="btnRemoveLogo">Remove</button>
+              </div>
+            </div>
+            <div class="grid-3 grow">
+              <label class="span-3">Company / Store Name *
+                <input name="name" required />
+              </label>
+              <label class="span-3">Address
+                <textarea name="address" rows="2"></textarea>
+              </label>
+              <label>City <input name="city" /></label>
+              <label>State
+                <select name="state" id="stateSelect"></select>
+              </label>
+              <label>PIN Code <input name="pincode" maxlength="6" inputmode="numeric" /></label>
+              <label>Phone <input name="phone" /></label>
+              <label>Email <input name="email" type="email" /></label>
+              <label>GSTIN <input name="gstin" maxlength="15" class="upper" /></label>
+              <label>PAN <input name="pan" maxlength="10" class="upper" /></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Tax Configuration</h2>
+          <div class="tax-mode">
+            <label class="radio-card">
+              <input type="radio" name="tax_mode" value="invoice" />
+              <div>
+                <b>One tax for the whole invoice</b>
+                <small>A single GST rate is applied on the invoice subtotal. Print shows Subtotal → CGST/SGST (or IGST) → Grand Total.</small>
+              </div>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="tax_mode" value="line" />
+              <div>
+                <b>Tax per line item</b>
+                <small>Each product line has its own GST rate. Print shows GST %, tax amount and total on every line plus a rate-wise tax summary.</small>
+              </div>
+            </label>
+          </div>
+          <div class="grid-4">
+            <label>Default GST Rate (%)
+              <select name="default_tax_rate" id="defaultRateSelect"></select>
+            </label>
+            <label class="check">
+              <input type="checkbox" name="round_off" />
+              Round off grand total to nearest ₹
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Invoice &amp; Print</h2>
+          <div class="grid-4">
+            <label>Invoice Prefix <input name="invoice_prefix" /></label>
+            <label>Next Invoice Number <input name="next_invoice_no" type="number" min="1" /></label>
+            <label>Print Format
+              <select name="print_format">
+                <option value="A4">A4 (laser / inkjet)</option>
+                <option value="thermal">80mm thermal receipt</option>
+              </select>
+            </label>
+            <label class="span-2">Terms &amp; Conditions
+              <textarea name="terms" rows="3" placeholder="e.g. Goods once sold will not be taken back."></textarea>
+            </label>
+            <label class="span-2">Footer Note
+              <textarea name="footer_note" rows="3"></textarea>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Invoice Layout</h2>
+          <div class="grid-4">
+            <label>Template
+              <select data-layout="template">
+                <option value="classic">Classic</option>
+                <option value="modern">Modern (coloured header)</option>
+                <option value="minimal">Minimal (black &amp; white)</option>
+              </select>
+            </label>
+            <label>Accent Colour
+              <span class="color-row">
+                <input type="color" data-layout="accent" />
+                <span class="swatches" id="swatches"></span>
+              </span>
+            </label>
+            <label>Font Size
+              <select data-layout="font_size">
+                <option value="small">Small</option>
+                <option value="normal">Normal</option>
+                <option value="large">Large</option>
+              </select>
+            </label>
+            <label>Logo Position
+              <select data-layout="logo_position">
+                <option value="left">Left</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+            <label>Logo Size
+              <select data-layout="logo_size">
+                <option value="small">Small</option>
+                <option value="medium">Medium</option>
+                <option value="large">Large</option>
+              </select>
+            </label>
+            <label>Invoice Title
+              <input data-layout="title" placeholder="Automatic (TAX INVOICE / INVOICE)" />
+            </label>
+            <label class="span-2">Signature Label
+              <input data-layout="signature_label" placeholder="Authorised Signatory" />
+            </label>
+          </div>
+          <h3 class="sub">Show on invoice</h3>
+          <div class="checks">
+            <label class="check"><input type="checkbox" data-layout="show_logo" /> Company logo</label>
+            <label class="check"><input type="checkbox" data-layout="show_description" /> Product description</label>
+            <label class="check"><input type="checkbox" data-layout="show_words" /> Amount in words</label>
+            <label class="check"><input type="checkbox" data-layout="show_tax_summary" /> GST summary table</label>
+            <label class="check"><input type="checkbox" data-layout="show_stamp" /> Paid / Unpaid stamp</label>
+            <label class="check"><input type="checkbox" data-layout="show_signature" /> Signature box</label>
+            <label class="check"><input type="checkbox" data-layout="show_terms" /> Terms &amp; conditions</label>
+            <label class="check"><input type="checkbox" data-layout="show_footer" /> Footer note</label>
+            <label class="check"><input type="checkbox" data-layout="show_generated" /> "Computer generated" line</label>
+          </div>
+          <label class="full">Bank Details (optional, printed on the invoice)
+            <textarea data-layout="bank_details" rows="3" placeholder="Bank: State Bank of India&#10;A/c No: 1234567890 · IFSC: SBIN0001234"></textarea>
+          </label>
+        </div>
+
+        <div class="card">
+          <h2>Security <span class="pin-state" id="pinState"></span></h2>
+          <p class="hint sec-intro">Protect the app with a 4-digit PIN. The unlock screen appears every time the app opens,
+            when you click <b>🔒 Lock App</b>, and after the chosen time with no activity.</p>
+          <div class="grid-4 sec-grid">
+            <label id="curPinWrap">Current PIN
+              <input type="password" id="curPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+            </label>
+            <label>New PIN
+              <input type="password" id="newPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+            </label>
+            <label>Confirm New PIN
+              <input type="password" id="newPin2" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
+            </label>
+            <label>Auto-lock after no activity
+              <select name="lock_minutes" id="lockMinutes">
+                <option value="1">1 minute</option>
+                <option value="2">2 minutes</option>
+                <option value="5">5 minutes</option>
+                <option value="10">10 minutes</option>
+                <option value="15">15 minutes</option>
+                <option value="30">30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="0">Never (lock only manually)</option>
+              </select>
+            </label>
+          </div>
+          <div class="sec-actions">
+            <button type="button" class="btn primary small" id="btnSetPin">Set PIN</button>
+            <button type="button" class="btn ghost small danger" id="btnRemovePin">Remove PIN</button>
+          </div>
+          <p class="hint">The PIN is saved straight away with its own button. The auto-lock time is saved with <b>Save Settings</b>.</p>
+        </div>
+
+        <div class="card">
+          <h2>QR Code</h2>
+          <div class="qr-modes">
+            <label class="radio-card"><input type="radio" name="qrMode" data-layout="qr_mode" value="none" />
+              <div><b>No QR code</b><small>Nothing is printed.</small></div></label>
+            <label class="radio-card"><input type="radio" name="qrMode" data-layout="qr_mode" value="image" />
+              <div><b>Upload my QR image</b><small>Print your own QR, e.g. the UPI QR from your bank or PhonePe/Paytm/GPay business.</small></div></label>
+            <label class="radio-card"><input type="radio" name="qrMode" data-layout="qr_mode" value="upi" />
+              <div><b>Auto UPI QR with amount</b><small>Made from your UPI ID for every invoice, with the amount due already filled in.</small></div></label>
+          </div>
+          <div class="qr-settings">
+            <div class="qr-upload" id="qrUploadBox">
+              <div class="logo-preview qr-preview" id="qrPreview"><span>No QR image</span></div>
+              <div class="logo-btns">
+                <button type="button" class="btn small" id="btnPickQr">Upload QR</button>
+                <button type="button" class="btn ghost small" id="btnRemoveQr">Remove</button>
+              </div>
+            </div>
+            <div class="grid-2 grow">
+              <label>UPI ID <input name="upi_id" id="upiId" placeholder="yourshop@okaxis" autocapitalize="off" /></label>
+              <label>Caption <input data-layout="qr_caption" placeholder="Scan &amp; Pay" /></label>
+              <label>QR Size
+                <select data-layout="qr_size">
+                  <option value="small">Small</option>
+                  <option value="medium">Medium</option>
+                  <option value="large">Large</option>
+                </select>
+              </label>
+              <label class="check"><input type="checkbox" data-layout="qr_hide_paid" /> Hide QR on fully paid invoices</label>
+            </div>
+          </div>
+          <p class="hint" id="qrHint"></p>
+        </div>
+
+        <div class="card backup-card">
+          <h2>Backup &amp; Restore</h2>
+          <p class="hint sec-intro">Save all your data (company settings, products, invoices and payments) in one backup file.
+            Restore it later on this device, or on the other app: a backup from the phone restores on the computer, and the other way round.</p>
+          <div class="backup-actions">
+            <button type="button" class="backup-btn" id="btnBackup">
+              <span class="bk-ico">⬇</span>
+              <span><b>Create Backup</b><small id="backupHint">Save a backup file</small></span>
+            </button>
+            <button type="button" class="backup-btn restore" id="btnRestore">
+              <span class="bk-ico">⬆</span>
+              <span><b>Restore from Backup</b><small>Replace the data here with a backup file</small></span>
+            </button>
+          </div>
+          <p class="hint warn">Restoring <b>replaces everything</b> on this device with the backup. Your PIN and auto-lock time are not
+            changed, and are never stored in the backup file. Keep backup files private: they contain your customer and sales details.</p>
+        </div>
+      </form>
+
+      <aside class="preview-panel" id="previewPanel">
+        <div class="preview-head">
+          <b>Live Preview</b>
+          <small id="previewInfo">Sample invoice · updates as you type</small>
+        </div>
+        <div class="preview-frame" id="previewFrameBox">
+          <iframe id="previewFrame" src="preview.html" title="Invoice preview" tabindex="-1"></iframe>
+        </div>
+        <small class="preview-note">Unsaved changes are shown here. Click <b>Save Settings</b> to apply them to your invoices.</small>
+      </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= PRODUCT DIALOG ================= -->
+  <dialog id="prodDialog">
+    <div class="dlg-head">
+      <h2 id="prodTitle">Add Product</h2>
+      <button class="del-btn" id="prodClose" type="button" title="Close">×</button>
+    </div>
+    <form id="prodForm" novalidate>
+      <div class="pd-steps" id="prodSteps">
+        <span class="step active">1. Product details</span><span class="step">2. Confirm</span>
+      </div>
+      <div id="prodStep1">
+        <div class="grid-3 prod-grid">
+          <label class="span-3">Product Name *
+            <input id="prodName" maxlength="200" required />
+          </label>
+          <label>SKU
+            <input id="prodSku" maxlength="64" placeholder="Optional, e.g. RICE-5KG" />
+          </label>
+          <label>Sales Price (₹) *
+            <input id="prodPrice" type="number" min="0" step="0.01" required />
+          </label>
+        </div>
+        <p class="hint" id="prodHint"></p>
+        <div class="dlg-actions">
+          <button type="button" class="btn" id="prodCancel">Cancel</button>
+          <button type="submit" class="btn primary" id="prodNext">Save Product</button>
+        </div>
+      </div>
+      <div id="prodStep2" hidden>
+        <p class="confirm-lead">Please check the details. This product will be <b>added to your product list</b> and used on this invoice.</p>
+        <table class="kv-confirm">
+          <tr><td>Product Name</td><td id="cfName"></td></tr>
+          <tr><td>SKU</td><td id="cfSku"></td></tr>
+          <tr><td>Sales Price</td><td id="cfPrice"></td></tr>
+        </table>
+        <div class="dlg-actions">
+          <button type="button" class="btn" id="prodBack">← Back</button>
+          <button type="button" class="btn primary" id="prodConfirm">Yes, Create Product</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Product search dropdown for invoice rows -->
+  <div id="prodMenu" class="prod-menu" hidden></div>
+
+  <!-- ================= PAYMENT DIALOG ================= -->
+  <dialog id="payDialog">
+    <div class="dlg-head">
+      <h2 id="pdTitle">Payments</h2>
+      <button class="del-btn" id="pdClose" title="Close">×</button>
+    </div>
+    <div class="pd-summary">
+      <div><small>Invoice Total</small><b id="pdTotal"></b></div>
+      <div><small>Paid</small><b id="pdPaid"></b></div>
+      <div><small>Balance Due</small><b id="pdBal"></b></div>
+      <div><small>Status</small><span id="pdStatus"></span></div>
+    </div>
+    <table class="list pd-history">
+      <thead><tr><th>Date</th><th>Mode</th><th>Reference</th><th class="c-num">Amount</th><th></th></tr></thead>
+      <tbody id="pdRows"></tbody>
+    </table>
+    <form id="pdForm" class="pd-form">
+      <h3>Record Payment</h3>
+      <div class="grid-4">
+        <label>Date <input type="date" id="pdDate" required /></label>
+        <label>Amount (₹) <input type="number" id="pdAmount" min="0.01" step="0.01" required /></label>
+        <label>Mode <select id="pdMode"></select></label>
+        <label>Reference <input id="pdRef" placeholder="Optional" /></label>
+      </div>
+      <div class="dlg-actions">
+        <button type="button" class="btn" id="pdFull">Fill Full Balance</button>
+        <button type="submit" class="btn primary">Add Payment</button>
+      </div>
+    </form>
+    <div class="pd-done" id="pdDone" hidden>✔ This invoice is fully paid.</div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="common.js"></script>
+  <script src="invoice-render.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

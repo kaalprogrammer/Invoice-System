@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Invoice System</string>
+    <string name="title_activity_main">Invoice System</string>
+    <string name="package_name">com.kismat.invoicesystem</string>
+    <string name="custom_url_scheme">com.kismat.invoicesystem</string>
+</resources>

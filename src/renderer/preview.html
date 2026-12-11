@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>Invoice Preview</title>
+  <link rel="stylesheet" href="print.css" />
+  <style>
+    /* Embedded live preview: show just the page, no window chrome. */
+    body { background: transparent; }
+    #sheet { padding: 0; }
+    .a4, .thermal { margin: 0; box-shadow: none; }
+  </style>
+</head>
+<body>
+  <div id="sheet"></div>
+  <script src="common.js"></script>
+  <script src="invoice-render.js"></script>
+  <script src="preview.js"></script>
+</body>
+</html>

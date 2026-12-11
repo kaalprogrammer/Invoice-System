@@ -1,0 +1,30 @@
+{
+  "name": "invoice-system-mobile",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Invoice System - Android app (Capacitor). Shares business logic and screens with the desktop app in ../src",
+  "scripts": {
+    "build:web": "node scripts/build-web.js",
+    "sync": "npm run build:web && npx cap sync android",
+    "apk": "npm run sync && bash scripts/gradle.sh assembleDebug && cp android/app/build/outputs/apk/debug/app-debug.apk InvoiceSystem.apk && echo \"APK: mobile/InvoiceSystem.apk\"",
+    "apk:release": "npm run sync && bash scripts/gradle.sh assembleRelease",
+    "icons": "python3 scripts/make-icons.py",
+    "emu": "bash scripts/run-emulator.sh",
+    "apk:emu": "npm run apk && npm run emu"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3",
+    "html2pdf.js": "^0.14.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "esbuild": "^0.28.2"
+  }
+}

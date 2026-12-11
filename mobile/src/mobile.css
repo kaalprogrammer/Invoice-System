@@ -1,0 +1,197 @@
+/* Android layout for the main screen. Loaded after styles.css (the desktop styles). */
+html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.m-topbar, .m-backdrop { display: none; }
+.m-help { display: flex; flex-direction: column; padding: 10px 8px; gap: 2px; border-top: 1px solid rgba(255,255,255,.08); }
+.m-navlink {
+  text-align: left; background: none; border: 0; color: inherit; padding: 10px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+}
+
+/* Print / help pages open over the app as full-screen frames. */
+.m-overlay {
+  position: fixed; left: 0; top: env(safe-area-inset-top); width: 100%; border: 0; z-index: 3000; background: #e9ecf1;
+  height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  animation: m-slide-up .24s cubic-bezier(.2, .8, .2, 1);
+}
+body.has-overlay .prod-menu { display: none; }
+
+@keyframes m-slide-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes m-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+/* Views only fade: a transform would trap the fixed bottom bar inside the page while animating. */
+@keyframes m-view-in { from { opacity: 0; } to { opacity: 1; } }
+
+
+@media (max-width: 900px) {
+  :root {
+    --bg: #f1f4f9; --radius: 14px; --border: #e3e8f0;
+    --shadow: 0 1px 2px rgba(16,24,40,.05), 0 2px 8px rgba(16,24,40,.05);
+    --bar-h: 76px;
+  }
+  body { flex-direction: column; font-size: 15px; padding-bottom: env(safe-area-inset-bottom); }
+  body.is-locked > .m-topbar { visibility: hidden; }
+
+  /* ---------------------------------------------------------------- top bar */
+  .m-topbar {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0; z-index: 30;
+    padding: env(safe-area-inset-top) 6px 0; height: calc(58px + env(safe-area-inset-top));
+    background: linear-gradient(135deg, #17223b 0%, #1d3260 100%); color: #fff;
+    box-shadow: 0 2px 10px rgba(16,24,40,.18);
+  }
+  .m-title { flex: 1; font-weight: 650; font-size: 18px; letter-spacing: .2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-icon {
+    width: 46px; height: 46px; border: 0; background: none; color: #fff; border-radius: 14px;
+    display: grid; place-items: center; transition: background .15s, transform .1s;
+  }
+  .m-icon:active { background: rgba(255,255,255,.14); transform: scale(.94); }
+  .m-burger { display: flex; flex-direction: column; gap: 4px; width: 20px; }
+  .m-burger i { display: block; height: 2px; border-radius: 2px; background: #fff; }
+  .m-burger i:nth-child(2) { width: 70%; }
+  #mLockBtn { background: rgba(255,255,255,.1); width: 42px; height: 42px; margin-right: 4px; }
+
+  /* ---------------------------------------------------------------- drawer */
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); z-index: 60; overflow-y: auto;
+    padding-top: env(safe-area-inset-top); transform: translateX(-105%);
+    transition: transform .28s cubic-bezier(.2, .8, .2, 1); border-radius: 0 22px 22px 0;
+    background: linear-gradient(180deg, #17223b 0%, #142039 100%);
+  }
+  body.nav-open .sidebar { transform: none; box-shadow: 8px 0 32px rgba(0,0,0,.35); }
+  .m-backdrop { display: block; position: fixed; inset: 0; z-index: 50; background: rgba(10,16,30,.5);
+    opacity: 0; pointer-events: none; transition: opacity .25s; }
+  body.nav-open .m-backdrop { opacity: 1; pointer-events: auto; }
+  .brand { padding: 22px 18px 18px; }
+  nav { padding: 12px 10px; gap: 4px; }
+  .nav-btn, .m-navlink { padding: 13px 14px; font-size: 15px; border-radius: 12px; transition: background .15s; }
+  .nav-btn.active { background: linear-gradient(135deg, #2a6fdb, #1f5fbf); box-shadow: 0 4px 12px rgba(31,95,191,.35); }
+  .m-help { padding: 10px; }
+  .lock-btn { margin: 8px 16px; padding: 12px; border-radius: 12px; }
+
+  /* ---------------------------------------------------------------- page */
+  main { flex: 1; min-height: 0; padding: 14px 12px 24px; scroll-behavior: smooth; }
+  .view.active { animation: m-view-in .22s ease; }
+  body[data-view="invoice"] main, body[data-view="company"] main { padding-bottom: calc(var(--bar-h) + 16px); }
+  body.m-typing main { padding-bottom: 24px; }
+  .view-head { flex-wrap: wrap; margin-bottom: 12px; }
+  .view-head h1 { display: none; }
+  .actions { flex-wrap: wrap; width: 100%; }
+  .filters input, .filters select, #fSearch, #pSearch { width: 100%; flex: 1 1 100%; }
+  .filters input[type=date] { flex: 1 1 40%; }
+  .card { padding: 14px; border: 0; box-shadow: var(--shadow); border-radius: var(--radius); }
+  .btn { padding: 10px 14px; font-size: 15px; border-radius: 12px; transition: transform .1s, background .15s; }
+  .btn:active { transform: scale(.97); }
+  .btn.small { padding: 8px 12px; border-radius: 10px; }
+  input, select, textarea { font-size: 16px; padding: 10px 12px; border-radius: 10px; }
+
+  .grid-3, .grid-4, .settings-wrap .grid-4, .settings-wrap .grid-3 { grid-template-columns: 1fr 1fr; }
+  .span-2, .span-3, .settings-wrap .span-3 { grid-column: 1 / -1; }
+  label.check { grid-column: 1 / -1; padding-bottom: 0; }
+
+  .toast { left: 16px; right: 16px; bottom: calc(var(--bar-h) + 14px + env(safe-area-inset-bottom)); max-width: none;
+    border-radius: 12px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(16,24,40,.25); }
+
+  /* ---------------------------------------------------------------- bottom action bar */
+  .m-actionbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; flex-wrap: nowrap; gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: rgba(255,255,255,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 -4px 18px rgba(16,24,40,.08); border-top: 1px solid var(--border);
+    transition: transform .2s ease;
+  }
+  body.m-typing .m-actionbar, body.nav-open .m-actionbar { transform: translateY(110%); }
+  .m-actionbar .btn {
+    flex: 1 1 0; min-width: 0; height: 50px; padding: 0 10px; border-radius: 14px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .m-actionbar .btn:not(.primary) { background: #eef2f8; border-color: transparent; color: #1d2433; }
+  .m-actionbar .btn.primary { flex: 2 1 0; background: linear-gradient(135deg, #2a6fdb, #1f5fbf); box-shadow: 0 6px 16px rgba(31,95,191,.35); }
+  /* Icon-only secondary buttons (their desktop labels are long). */
+  #btnResetInvoice, #btnTogglePreview, #btnFullPreview { flex: 0 0 50px; font-size: 0; padding: 0; }
+  #btnResetInvoice::before { content: '↺'; font-size: 22px; }
+  #btnTogglePreview::before { content: '👁'; font-size: 20px; }
+  #btnFullPreview::before { content: '📄'; font-size: 20px; }
+  #btnSaveCompany::before { content: '💾'; }
+  #btnSavePrint::before { content: '🖨'; }
+
+  /* ---------------------------------------------------------------- Home (base styles in styles.css) */
+  .h-hero { display: block; border-radius: 22px; padding: 18px 18px 16px; }
+  .h-today { margin: 18px 0 16px; }
+  .h-stats { grid-template-columns: 1fr 1fr; }
+  .h-cols { display: block; }
+  .h-actions { grid-template-columns: repeat(3, 1fr); }
+  .h-sec { margin: 22px 4px 10px; }
+  .h-cta, .h-stat, .h-actions button, .h-inv { cursor: default; }
+
+  /* ---------------------------------------------------------------- invoice lines become cards */
+  #itemsTable, #itemsTable tbody { display: block; }
+  #itemsTable thead { display: none; }
+  #itemsTable tr {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px 8px; position: relative;
+    border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fafbfe;
+  }
+  #itemsTable td { display: block; border: 0; padding: 0; width: auto; text-align: left; }
+  #itemsTable td::before { display: block; font-size: 12px; color: var(--muted); font-weight: 500; margin-bottom: 3px; }
+  #itemsTable td.c-sn { grid-column: 1 / -1; text-align: left; font-weight: 700; color: var(--primary); font-size: 13px; }
+  #itemsTable td.c-sn::before { content: 'Item '; display: inline; font-size: 13px; font-weight: 700; }
+  #itemsTable td.name-cell, #itemsTable td:nth-child(3) { grid-column: 1 / -1; }
+  #itemsTable td:nth-child(3)::before { content: 'Description'; }
+  #itemsTable td:nth-child(4)::before { content: 'Unit Price ₹'; }
+  #itemsTable td:nth-child(5)::before { content: 'Qty'; }
+  #itemsTable td:nth-child(6)::before { content: 'Subtotal ₹'; }
+  #itemsTable td:nth-child(7)::before { content: 'GST %'; }
+  #itemsTable td:nth-child(8)::before { content: 'Tax ₹'; }
+  #itemsTable td:nth-child(9)::before { content: 'Total ₹'; }
+  #itemsTable .calc { padding: 10px 0 0; font-weight: 700; text-align: left; }
+  #itemsTable td.c-del { position: absolute; top: 4px; right: 6px; }
+  #itemsTable .del-btn { font-size: 26px; padding: 4px 10px; }
+  body.mode-invoice #itemsTable .line-only { display: none; }
+  .name-cell .pick-btn { width: 40px; }
+  #btnAddRow { width: 100%; padding: 12px; border: 1.5px dashed #b9c6dc; color: var(--primary); font-weight: 600; background: #f7faff; }
+
+  .bottom { grid-template-columns: 1fr; }
+  .seg { display: flex; border-radius: 12px; }
+  .seg label { flex: 1; }
+  .seg span { flex: 1; text-align: center; padding: 10px 4px; }
+  .totals .grand { font-size: 20px; }
+
+  /* ---------------------------------------------------------------- invoice + product lists become cards */
+  table.list, table.list tbody, table.list tfoot { display: block; }
+  table.list thead { display: none; }
+  table.list tbody tr {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+    border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fff;
+  }
+  table.list td { border: 0; padding: 0; text-align: left !important; white-space: normal !important; }
+  table.list td.empty { grid-column: 1 / -1; text-align: center !important; }
+  table.list td:last-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; padding-top: 6px; }
+  table.list tfoot tr { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 4px 12px; }
+  table.list tfoot td { display: block; border: 0; padding: 0; text-align: left !important; }
+  table.list tfoot td:first-child, table.list tfoot td:empty { grid-column: 1 / -1; }
+  table.list tfoot td:empty { display: none; }
+  #view-list tbody td:nth-child(5)::before, #listTax::before { content: 'Tax ₹ '; }
+  #view-list tbody td:nth-child(6)::before, #listTotal::before { content: 'Total ₹ '; }
+  #view-list tbody td:nth-child(7)::before, #listPaid::before { content: 'Paid ₹ '; }
+  #view-list tbody td:nth-child(8)::before, #listBal::before { content: 'Balance ₹ '; }
+  #view-products tbody td:nth-child(3)::before { content: 'Price ₹ '; }
+  #view-products tbody td:nth-child(4)::before { content: 'Used in invoices: '; }
+  table.list td::before { color: var(--muted); font-size: 12px; font-weight: 400; }
+  #view-list .card, #view-products .card { background: transparent; box-shadow: none; padding: 0; }
+
+  /* ---------------------------------------------------------------- settings */
+  .settings-wrap { grid-template-columns: minmax(0, 1fr); }
+  .preview-panel { position: static; max-height: none; border: 0; box-shadow: var(--shadow); border-radius: var(--radius); }
+  .company-top { flex-direction: column; }
+  .settings-wrap .company-top .grow { min-width: 0; width: 100%; }
+  .logo-box { width: 100%; }
+  .tax-mode { grid-template-columns: 1fr; }
+  .backup-actions { grid-template-columns: 1fr; }
+  .backup-btn { padding: 14px; border-radius: 14px; }
+
+  /* ---------------------------------------------------------------- dialogs */
+  dialog { width: 96vw !important; max-width: 96vw; max-height: 92vh; padding: 16px; border-radius: 18px; }
+  .pd-summary { grid-template-columns: 1fr 1fr; }
+  .dlg-actions { flex-wrap: wrap; }
+  .dlg-actions .btn { flex: 1; }
+
+  /* ---------------------------------------------------------------- lock screen */
+  .lock-card { width: min(340px, 92vw); border-radius: 24px; }
+  .keypad button { min-height: 58px; font-size: 22px; border-radius: 16px; }
+}

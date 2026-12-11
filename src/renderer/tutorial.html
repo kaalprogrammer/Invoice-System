@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>How to Use - Invoice System</title>
+  <link rel="stylesheet" href="tutorial.css" />
+</head>
+<body>
+  <aside class="toc">
+    <div class="toc-head">
+      <img src="../assets/icon.png" alt="" />
+      <div>
+        <b>How to Use</b>
+        <small id="appVer">Invoice System</small>
+      </div>
+    </div>
+    <input id="search" type="search" placeholder="Search help…" />
+    <nav id="nav">
+      <a href="#start">1. Getting Started</a>
+      <a href="#company">2. Company Settings</a>
+      <a href="#layout">3. Invoice Layout, Preview &amp; QR Code</a>
+      <a href="#security">4. Security &amp; App Lock</a>
+      <a href="#tax">5. Tax Configuration</a>
+      <a href="#products">6. Products</a>
+      <a href="#invoice">7. Create an Invoice</a>
+      <a href="#payment">8. Payment at Billing Time</a>
+      <a href="#print">9. Print &amp; Save PDF</a>
+      <a href="#list">10. Find &amp; Manage Invoices</a>
+      <a href="#collect">11. Record Later Payments</a>
+      <a href="#edit">12. Edit or Delete an Invoice</a>
+      <a href="#keys">13. Keyboard Shortcuts</a>
+      <a href="#backup">14. Backup &amp; Restore</a>
+      <a href="#android">15. Android Phone App</a>
+      <a href="#faq">16. FAQ &amp; Troubleshooting</a>
+    </nav>
+  </aside>
+
+  <main id="content">
+    <!-- 1 -->
+    <section id="start">
+      <h1>Getting Started</h1>
+      <p class="lead">Invoice System creates GST invoices for your outlet, keeps track of who has paid,
+        and prints on A4 paper or an 80mm thermal printer. Everything is stored on this computer.</p>
+      <p>Open these screens from the left sidebar:</p>
+      <div class="cards">
+        <div class="card"><b>🏠 Home</b><span>Opens when the app starts: today's sales, this month's sales and collections, balance due, quick actions and your latest invoices. Click a card to open the matching list, or a recent invoice to view or print it.</span></div>
+        <div class="card"><b>➕ New Invoice</b><span>Make a bill for a customer.</span></div>
+        <div class="card"><b>📄 Invoices</b><span>Search, reprint, edit invoices and record payments.</span></div>
+        <div class="card"><b>📦 Products</b><span>Your product list with SKU and sales price.</span></div>
+        <div class="card"><b>⚙️ Company Settings</b><span>Your store details, logo, tax, print options, PIN and backup.</span></div>
+      </div>
+      <h3>First-time setup (do this once)</h3>
+      <ol class="steps">
+        <li>Open <b>Company Settings</b>. The app opens it for you automatically the first time.</li>
+        <li>Fill in your store name, address, state and GSTIN, and upload your logo.</li>
+        <li>Choose how tax should work: <b>whole invoice</b> or <b>per line item</b> (see section 5).</li>
+        <li>Set your invoice prefix (for example <code>INV-</code>) and print format (A4 or 80mm).</li>
+        <li>Click <b>Save Settings</b>. You are ready to make your first invoice.</li>
+      </ol>
+    </section>
+
+    <!-- 2 -->
+    <section id="company">
+      <h1>Company Settings</h1>
+      <p>Everything entered here is printed at the top of every invoice.</p>
+      <h3>Company Details</h3>
+      <table class="kv">
+        <tr><td>Company / Store Name</td><td>Required. Shown in large text on the invoice and in the sidebar.</td></tr>
+        <tr><td>Address, City, PIN Code</td><td>Printed below your store name.</td></tr>
+        <tr><td>State</td><td>Choose from the list. The GST state code (for example 27 for Maharashtra) is added automatically.</td></tr>
+        <tr><td>Phone, Email</td><td>Printed on the invoice header.</td></tr>
+        <tr><td>GSTIN</td><td>15 characters, for example <code>27ABCDE1234F1Z5</code>. The first two digits must match your state code.
+          With a GSTIN the invoice is titled <b>TAX INVOICE</b>; without one it is titled <b>INVOICE</b>.</td></tr>
+        <tr><td>PAN</td><td>Optional. Printed under the GSTIN.</td></tr>
+      </table>
+      <h3>Logo</h3>
+      <ol class="steps">
+        <li>Click <b>Upload Logo</b> and choose a PNG, JPG, WebP or SVG image smaller than 1 MB.</li>
+        <li>Check the preview, then click <b>Save Settings</b>.</li>
+        <li>To stop printing a logo, click <b>Remove</b> and save.</li>
+      </ol>
+      <div class="tip">A square logo with a transparent or white background looks best. On thermal receipts the logo is printed in black &amp; white.</div>
+      <h3>Invoice &amp; Print</h3>
+      <table class="kv">
+        <tr><td>Invoice Prefix</td><td>Text placed before the number, for example <code>KSM-</code> gives <code>KSM-0001</code>.</td></tr>
+        <tr><td>Next Invoice Number</td><td>The number the next new invoice will get. It goes up by itself after every new invoice.
+          If a number is already used, the app skips to the next free one.</td></tr>
+        <tr><td>Print Format</td><td><b>A4</b> for normal laser/inkjet printers, <b>80mm thermal</b> for receipt printers.</td></tr>
+        <tr><td>Terms &amp; Conditions</td><td>Printed at the bottom of the invoice, for example "Goods once sold will not be taken back."</td></tr>
+        <tr><td>Footer Note</td><td>A short line at the very bottom, for example "Thank you for shopping with us!"</td></tr>
+      </table>
+    </section>
+
+    <!-- layout -->
+    <section id="layout">
+      <h1>Invoice Layout, Preview &amp; QR Code</h1>
+      <p>Change how your printed invoice looks in <b>Company Settings</b>. A <b>Live Preview</b> of a sample invoice on the right side updates as you change any setting, before you save.</p>
+      <h3>Live preview</h3>
+      <ul>
+        <li>The preview uses a sample invoice with your own details, logo, tax mode and print format.</li>
+        <li><b>Full Preview / Test PDF</b> opens the sample in the print window, where you can do a test print or save a test PDF.</li>
+        <li><b>Hide Preview</b> gives the form more room. Click <b>Show Preview</b> to bring it back.</li>
+        <li>Changes only apply to your invoices after you click <b>Save Settings</b>.</li>
+      </ul>
+      <h3>Layout options</h3>
+      <table class="kv">
+        <tr><td>Template</td><td><b>Classic</b> (coloured table header), <b>Modern</b> (coloured header band) or <b>Minimal</b> (black &amp; white, saves ink).</td></tr>
+        <tr><td>Accent Colour</td><td>The main colour of headings, lines and the table header. Pick a ready colour or any colour you like.</td></tr>
+        <tr><td>Font Size</td><td>Small, Normal or Large. Use Small for invoices with many products.</td></tr>
+        <tr><td>Logo Position / Size</td><td>Put your logo and store details on the left, center or right, and make the logo smaller or bigger.</td></tr>
+        <tr><td>Invoice Title</td><td>Leave empty for automatic (TAX INVOICE / INVOICE), or type your own, e.g. "BILL OF SUPPLY" or "ESTIMATE".</td></tr>
+        <tr><td>Signature Label</td><td>The text under the signature line, e.g. "Proprietor".</td></tr>
+        <tr><td>Show on invoice</td><td>Tick or untick the logo, product description, amount in words, GST summary table, Paid/Unpaid stamp, signature box, terms, footer note and "computer generated" line.</td></tr>
+        <tr><td>Bank Details</td><td>Optional text, e.g. bank name, account number and IFSC, printed for customers who pay by bank transfer.</td></tr>
+      </table>
+      <h3>QR code on the invoice</h3>
+      <table class="kv">
+        <tr><td>No QR code</td><td>Nothing is printed.</td></tr>
+        <tr><td>Upload my QR image</td><td>Click <b>Upload QR</b> and choose your existing QR image (for example from your bank, PhonePe, Paytm or GPay for Business). PNG/JPG under 1 MB. The same QR is printed on every invoice.</td></tr>
+        <tr><td>Auto UPI QR with amount</td><td>Enter your <b>UPI ID</b> (like <code>yourshop@okaxis</code>). A QR is made for every invoice with the <b>amount due already filled in</b>, so the customer just scans and pays. Works with GPay, PhonePe, Paytm, BHIM and other UPI apps.</td></tr>
+      </table>
+      <ul>
+        <li><b>Caption</b> is printed next to the QR (default "Scan &amp; Pay"). Your UPI ID is printed under it if you entered one.</li>
+        <li><b>QR Size</b>: Small, Medium or Large.</li>
+        <li><b>Hide QR on fully paid invoices</b> prints the QR only when money is still due.</li>
+      </ul>
+      <div class="note">Before using the auto UPI QR with customers, scan it yourself and make one small payment to check that the money reaches your account.</div>
+    </section>
+
+    <!-- security -->
+    <section id="security">
+      <h1>Security &amp; App Lock</h1>
+      <p>Protect your invoices with a 4-digit PIN. Once a PIN is set, the <b>unlock screen</b> appears:</p>
+      <ul>
+        <li>every time the app is opened,</li>
+        <li>when you click <b>🔒 Lock App</b> at the bottom of the sidebar (or press <kbd>Ctrl</kbd>+<kbd>L</kbd>),</li>
+        <li>automatically after the chosen time with no activity (default 5 minutes).</li>
+      </ul>
+      <h3>Set your PIN</h3>
+      <ol class="steps">
+        <li>Open <b>Company Settings</b> and scroll to <b>Security</b>.</li>
+        <li>Type a 4-digit PIN in <b>New PIN</b> and again in <b>Confirm New PIN</b>.</li>
+        <li>Click <b>Set PIN</b>. The badge changes to <span class="status paid">PIN lock ON</span>.</li>
+      </ol>
+      <div class="note">Easy PINs like 0000, 1111, 1234 or 4321 are not allowed. Choose a PIN that others cannot guess, and do not write it on the computer.</div>
+      <h3>Unlock the app</h3>
+      <p>Type the PIN on the keyboard or tap the number buttons. The app opens as soon as the 4th digit is correct.
+        <kbd>Backspace</kbd> deletes a digit and <kbd>Esc</kbd> clears.</p>
+      <ul>
+        <li>After <b>5 wrong attempts</b> the keypad is paused for 30 seconds. The pause gets longer if it happens again.</li>
+        <li>While the app is locked, no invoice, product or payment data can be opened, and print preview windows are closed.</li>
+        <li>A half-finished invoice stays on screen after you unlock, so nothing you typed is lost.</li>
+      </ul>
+      <h3>Change the auto-lock time</h3>
+      <p>In <b>Security → Auto-lock after no activity</b>, choose 1, 2, 5, 10, 15, 30 or 60 minutes, or <b>Never</b> (lock only with the button), then click <b>Save Settings</b>.</p>
+      <h3>Change or remove the PIN</h3>
+      <ul>
+        <li><b>Change PIN:</b> enter the <b>Current PIN</b>, the new PIN twice, and click <b>Change PIN</b>.</li>
+        <li><b>Remove PIN:</b> enter the <b>Current PIN</b> and click <b>Remove PIN</b>. The app then opens without a PIN.</li>
+      </ul>
+      <div class="tip">Forgot your PIN? Contact the developer (<b>Help → Developer Details</b>). The PIN can be reset on this computer without losing any invoices.</div>
+    </section>
+
+    <!-- 3 -->
+    <section id="tax">
+      <h1>Tax Configuration</h1>
+      <p>Choose <b>one</b> of two tax modes in <b>Company Settings → Tax Configuration</b>.</p>
+      <div class="compare">
+        <div class="card">
+          <b>One tax for the whole invoice</b>
+          <span>You pick one GST rate on the invoice screen. It is applied to the invoice subtotal.</span>
+          <span class="muted">Best when everything you sell has the same GST rate.</span>
+          <span class="muted">Print shows: Subtotal → CGST + SGST (or IGST) → Grand Total.</span>
+        </div>
+        <div class="card">
+          <b>Tax per line item</b>
+          <span>Every product row has its own GST % box.</span>
+          <span class="muted">Best when you sell items with different GST rates (for example 5% and 18%).</span>
+          <span class="muted">Print shows: GST %, GST amount and total on every line, plus a rate-wise tax summary.</span>
+        </div>
+      </div>
+      <h3>Other tax options</h3>
+      <ul>
+        <li><b>Default GST Rate</b> is the rate that is pre-selected on new invoices and new rows. You can still change it per invoice or per row.</li>
+        <li><b>Round off grand total</b> rounds the final amount to the nearest rupee (₹1,177.05 → ₹1,177). The difference is shown as "Round Off".</li>
+        <li><b>CGST + SGST or IGST:</b> GST is split equally into CGST and SGST for sales within your state.
+          For a customer in another state, tick <b>Inter-state supply (IGST)</b> on the invoice and the full GST is shown as IGST.</li>
+      </ul>
+      <div class="note"><b>Prices are entered without GST.</b> The app adds GST on top of the unit price.
+        For example, ₹100 at 18% becomes ₹118.</div>
+      <div class="tip">Changing the tax mode only affects <b>new</b> invoices. Old invoices keep the mode they were created with, so reprints look exactly the same.</div>
+    </section>
+
+    <!-- products -->
+    <section id="products">
+      <h1>Products</h1>
+      <p>Keep a list of the products you sell, so you can pick them on invoices instead of typing names and prices every time.
+        Open <b>📦 Products</b> in the sidebar.</p>
+      <h3>Add, edit or delete</h3>
+      <ol class="steps">
+        <li>Click <b>+ Add Product</b>.</li>
+        <li>Enter the <b>Product Name</b> (required), an optional <b>SKU</b> (your item code, e.g. <code>RICE-5KG</code>) and the <b>Sales Price</b> in ₹ (without GST).</li>
+        <li>Click <b>Save Product</b>.</li>
+      </ol>
+      <ul>
+        <li>Use the search box to find a product by name or SKU.</li>
+        <li><b>Edit</b> changes the name, SKU or price. <b>Delete</b> removes it from the list.</li>
+        <li><b>Used in Invoices</b> shows how many invoice lines used the product.</li>
+        <li>Two products cannot have the same name or the same SKU (upper/lower case does not matter).</li>
+      </ul>
+      <div class="tip">Editing or deleting a product <b>never changes old invoices</b>. Each invoice keeps the name and price it was billed with.</div>
+    </section>
+
+    <!-- 4 -->
+    <section id="invoice">
+      <h1>Create an Invoice</h1>
+      <ol class="steps">
+        <li>Click <b>➕ New Invoice</b>. The invoice number and today's date are filled in for you.</li>
+        <li><b>Customer details (all optional):</b> name, mobile, address and GSTIN. If the name is left empty, the bill shows "Walk-in Customer".</li>
+        <li><b>Add products.</b> Click the <b>Product Name</b> box and start typing a name or SKU. A list of matching products
+          opens: click one, or use <kbd>↓</kbd> <kbd>↑</kbd> and <kbd>Enter</kbd>. The name and sales price are filled in and the cursor
+          jumps to <b>Qty</b>. Click <b>▾</b> to browse all products. In each row you have:
+          <ul>
+            <li><b>Product Name</b> (required). You can also type any name that is not in your list.</li>
+            <li><b>Description</b> (optional; printed in small text under the product, for example a brand or size)</li>
+            <li><b>Unit Price</b> in ₹ (without GST)</li>
+            <li><b>Qty</b>. Decimals are allowed, for example 1.5 kg.</li>
+          </ul>
+          <b>Subtotal</b> (Unit Price × Qty) is calculated automatically. In per-line tax mode, also choose the <b>GST %</b> for each row.
+        </li>
+        <li>Click <b>+ Add Item</b> (or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) for more rows. Click the red <b>×</b> to remove a row.</li>
+        <li>In whole-invoice tax mode, choose the <b>GST Rate</b> in the totals box on the right.</li>
+        <li>Check the totals: Subtotal, CGST/SGST or IGST, Round Off and <b>Grand Total</b>, with the amount in words below.</li>
+        <li>Choose the payment status (see the next section) and add any <b>Notes</b> you want printed.</li>
+        <li>Click <b>Save</b>, or <b>Save &amp; Print</b> to save and open the print preview straight away.</li>
+      </ol>
+      <h3>Create a new product while billing</h3>
+      <p>If the name you typed is not in your product list, the dropdown shows <b>＋ Create product "…"</b>. Creating it takes two confirmations so nothing is added by mistake:</p>
+      <ol class="steps">
+        <li>Click <b>＋ Create product</b> (or press <kbd>Enter</kbd> on it). The <b>Create New Product</b> window opens with the name filled in.</li>
+        <li><b>Step 1, Product details:</b> check the name, add a SKU if you like, enter the sales price, and click <b>Next →</b>.</li>
+        <li><b>Step 2, Confirm:</b> review the details and click <b>Yes, Create Product</b>. Click <b>← Back</b> to change something, or <b>×</b> to cancel; nothing is saved until you confirm.</li>
+      </ol>
+      <p>The product is saved to your list and filled into the invoice row.</p>
+      <div class="tip">A green bar on the left of the Product Name box means the line is linked to a product from your list. If you change the name by typing, it becomes a free-text line.</div>
+      <div class="tip"><b>Customer GSTIN:</b> when you enter a GSTIN from a different state than yours, the app ticks <b>Inter-state supply (IGST)</b> automatically.</div>
+      <div class="note">Rows with an empty product name are ignored. <b>Clear</b> empties the form and starts a new invoice.</div>
+    </section>
+
+    <!-- 5 -->
+    <section id="payment">
+      <h1>Payment at Billing Time</h1>
+      <p>Every new invoice has a <b>Payment</b> box with three choices:</p>
+      <table class="kv">
+        <tr><td><span class="status paid">Paid</span></td><td>The default. The customer paid the full amount. The amount is filled in for you.</td></tr>
+        <tr><td><span class="status partial">Partial Paid</span></td><td>The customer paid part of the bill. Enter the <b>Amount Received</b>; the remaining <b>Balance due</b> is shown below.
+          The amount must be more than ₹0 and less than the grand total.</td></tr>
+        <tr><td><span class="status unpaid">Unpaid</span></td><td>Nothing received yet (credit sale). The full amount stays due.</td></tr>
+      </table>
+      <p>Also choose the <b>Payment Mode</b> (Cash, UPI, Card, Bank Transfer, Cheque or Other) and an optional <b>Reference</b>,
+        such as the UPI transaction ID or cheque number.</p>
+      <div class="tip">When the customer pays the rest later, record it from the <b>Invoices</b> screen (see section 11). The status then updates automatically.</div>
+    </section>
+
+    <!-- 6 -->
+    <section id="print">
+      <h1>Print &amp; Save PDF</h1>
+      <p>The print preview opens after <b>Save &amp; Print</b>, or when you click <b>Print</b> on any invoice in the Invoices list.</p>
+      <ol class="steps">
+        <li>Check the preview.</li>
+        <li>Click <b>🖨 Print</b> to choose a printer and print.</li>
+        <li>Or click <b>Save PDF</b> to save the invoice as a PDF file, for example to send on WhatsApp or email.</li>
+        <li>Click <b>Close</b> when done.</li>
+      </ol>
+      <h3>What the printed invoice shows</h3>
+      <ul>
+        <li>Your logo, store details, GSTIN and PAN.</li>
+        <li>Invoice number, date, intra-state or inter-state supply, and customer details.</li>
+        <li>A stamp: <span class="status paid">PAID</span> <span class="status partial">PARTIALLY PAID</span> or <span class="status unpaid">UNPAID</span>.</li>
+        <li>The product table, tax breakup, grand total and amount in words (in lakh/crore).</li>
+        <li><b>Amount Paid</b> and <b>Balance Due</b> when something is still owed.</li>
+        <li>Notes, terms, footer note and a space for the authorised signatory.</li>
+      </ul>
+      <div class="tip">To switch between A4 and thermal receipts, change <b>Print Format</b> in Company Settings. This applies to all invoices, old ones included.</div>
+    </section>
+
+    <!-- 7 -->
+    <section id="list">
+      <h1>Find &amp; Manage Invoices</h1>
+      <p>Open <b>📄 Invoices</b> to see saved invoices, newest first.</p>
+      <h3>Search and filter</h3>
+      <ul>
+        <li><b>Search box:</b> type an invoice number, customer name or mobile number.</li>
+        <li><b>Status filter:</b> All, <b>Balance due</b> (Unpaid + Partial together), Unpaid, Partial Paid or Paid.</li>
+        <li><b>Date range:</b> choose a From and/or To date, for example to see today's or this month's sales.</li>
+      </ul>
+      <p>The bottom row adds up the Tax, Total, Paid and Balance of the invoices currently shown, which is handy for a daily sales or pending-dues summary.</p>
+      <h3>Buttons on each invoice</h3>
+      <table class="kv">
+        <tr><td><b>Payment</b></td><td>See the payment history and record money received.</td></tr>
+        <tr><td><b>Print</b></td><td>Open the print preview to reprint or save a PDF.</td></tr>
+        <tr><td><b>Edit</b></td><td>Open the invoice in the editor to correct it.</td></tr>
+        <tr><td><b>Delete</b></td><td>Remove the invoice permanently.</td></tr>
+      </table>
+      <div class="tip"><b>Pending dues:</b> choose <b>Balance due</b> in the status filter to see every customer who still owes money.</div>
+    </section>
+
+    <!-- 8 -->
+    <section id="collect">
+      <h1>Record Later Payments</h1>
+      <p>When a customer pays an Unpaid or Partial invoice later:</p>
+      <ol class="steps">
+        <li>Go to <b>📄 Invoices</b> and find the invoice. Choosing <b>Balance due</b> in the filter helps.</li>
+        <li>Click <b>Payment</b>. A window shows the <b>Invoice Total</b>, <b>Paid</b>, <b>Balance Due</b> and every payment made so far.</li>
+        <li>Under <b>Record Payment</b>, check the date and enter the <b>Amount</b>. It is pre-filled with the full balance; change it for a part payment.</li>
+        <li>Choose the <b>Mode</b>, add a <b>Reference</b> if needed, and click <b>Add Payment</b>.</li>
+      </ol>
+      <p>The status changes automatically: once the balance reaches ₹0 the invoice becomes <span class="status paid">Paid</span>.
+        You can record as many part payments as needed.</p>
+      <ul>
+        <li><b>Fill Full Balance</b> puts the full remaining amount back in the Amount box.</li>
+        <li>Made a mistake? Click <b>Remove</b> next to that payment in the history.</li>
+        <li>A payment cannot be more than the balance due.</li>
+      </ul>
+    </section>
+
+    <!-- 9 -->
+    <section id="edit">
+      <h1>Edit or Delete an Invoice</h1>
+      <h3>Edit</h3>
+      <ol class="steps">
+        <li>In <b>📄 Invoices</b>, click <b>Edit</b>. The invoice opens in the editor with the title "Edit Invoice …".</li>
+        <li>Change the customer, products, prices, quantities, notes or date.</li>
+        <li>Click <b>Save</b> (or <b>Save &amp; Print</b>). The invoice number stays the same.</li>
+      </ol>
+      <div class="note">While editing, payments are not changed from the editor; use the <b>Payment</b> button in the Invoices list.
+        You cannot lower an invoice total below the amount already paid. Remove the extra payment first.</div>
+      <h3>Delete</h3>
+      <p>Click <b>Delete</b> and confirm. The invoice and all its payments are removed <b>permanently</b>. This cannot be undone.</p>
+      <div class="tip">Deleting does not reuse the number. The next new invoice continues from the <b>Next Invoice Number</b> in settings.</div>
+    </section>
+
+    <!-- 10 -->
+    <section id="keys">
+      <h1>Keyboard Shortcuts</h1>
+      <table class="kv keys">
+        <tr><td><kbd>F1</kbd></td><td>Open this tutorial</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>L</kbd></td><td>Lock the app (needs a PIN)</td></tr>
+        <tr><td><kbd>↓</kbd> / <kbd>↑</kbd> then <kbd>Enter</kbd></td><td>Pick a product from the dropdown in the Product Name box</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Close the product dropdown</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>Add a new product row (on the New Invoice screen)</td></tr>
+        <tr><td><kbd>Enter</kbd> in the last Qty box</td><td>Add a new product row and jump to it</td></tr>
+        <tr><td><kbd>Tab</kbd></td><td>Move to the next box</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>+</kbd> / <kbd>Ctrl</kbd>+<kbd>-</kbd></td><td>Make the screen bigger / smaller</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>0</kbd></td><td>Reset the screen size</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>R</kbd></td><td>Reload the screen (unsaved invoice entries are lost)</td></tr>
+      </table>
+    </section>
+
+    <!-- 11 -->
+    <section id="backup">
+      <h1>Backup Your Data</h1>
+      <p>Use <b>Company Settings → Backup &amp; Restore</b>. One backup file holds your company settings, products, invoices and payments.
+        The same file works in the computer app and the Android app.</p>
+      <h3>Create a backup</h3>
+      <ol class="steps">
+        <li>Open <b>Company Settings</b> and scroll to <b>Backup &amp; Restore</b> (on the phone you can also tap <b>Backup</b> on the Home screen).</li>
+        <li>Click <b>Create Backup</b>.
+          <ul>
+            <li><b>Computer:</b> choose where to save the file <code>InvoiceSystem-backup-DATE.json</code>, for example a pen drive or a Google Drive folder.</li>
+            <li><b>Phone:</b> the file is saved in <code>Documents/InvoiceSystem</code> and the share sheet opens: send it to Drive, Gmail or WhatsApp to keep it off the phone.</li>
+          </ul></li>
+      </ol>
+      <h3>Restore a backup</h3>
+      <ol class="steps">
+        <li>Click <b>Restore from Backup</b> and choose the backup file.</li>
+        <li>Check the details shown (store name, date, number of invoices) and confirm twice.</li>
+        <li>The app reloads with the data from the backup.</li>
+      </ol>
+      <div class="note"><b>Restore replaces everything</b> on this device with the backup. Before restoring, the app keeps an automatic copy of the
+        old data in its own <code>backups</code> folder, in case the wrong file was chosen. Your PIN and auto-lock time stay as they are on each device; they are never saved in a backup.</div>
+      <h3>Move data between phone and computer</h3>
+      <p>Create a backup on one device, send the file to the other (WhatsApp, Drive, email or USB), then <b>Restore from Backup</b> there.
+        This copies the data across; the two apps do not stay in sync after that.</p>
+      <p>The computer's database file is here (for advanced users):</p>
+      <div class="path"><code id="dataPath">billing.db</code></div>
+      <div class="note">Take a backup regularly, for example every week. Backup files contain your customers' names and sales, so keep them private.</div>
+    </section>
+
+    <section id="android">
+      <h1>Android Phone App</h1>
+      <p>Invoice System is also available as an Android app (APK). It has the same screens and rules as the desktop app: products, GST per invoice or per line, payments, layouts, UPI QR code and the PIN lock.</p>
+      <div class="note">The phone keeps its <b>own separate data</b>. Invoices made on the phone are not copied to the computer, and invoices made on the computer are not on the phone. To copy everything from one to the other, use <b>Create Backup</b> on one and <b>Restore from Backup</b> on the other.</div>
+      <h3>Install</h3>
+      <ol class="steps">
+        <li>Copy <code>InvoiceSystem.apk</code> to the phone (WhatsApp to yourself, USB cable or Google Drive) and tap it.</li>
+        <li>If Android asks, allow <b>Install unknown apps</b> for the app you opened it from (Files, Chrome, WhatsApp …).</li>
+        <li>Open <b>Invoice System</b> from the app drawer.</li>
+      </ol>
+      <h3>Differences on the phone</h3>
+      <table>
+        <tr><th>Desktop</th><th>Phone</th></tr>
+        <tr><td>Buttons at the top of a screen</td><td>Save, Save &amp; Print and Save Settings are in a bar at the bottom of the screen (it hides while you type).</td></tr>
+        <tr><td>Left sidebar</td><td>Tap <b>☰</b> (top left) to open the menu. <b>How to Use</b> and <b>Developer Details</b> are at the bottom of the menu.</td></tr>
+        <tr><td>Lock App button / Ctrl+L</td><td>Tap <b>🔒</b> (top right). The idle auto-lock works the same; time spent with the app in the background counts as idle.</td></tr>
+        <tr><td>Print</td><td><b>Print</b> opens the Android print screen. Choose a Wi-Fi or Bluetooth printer (its print service app must be installed) or <b>Save as PDF</b>.</td></tr>
+        <tr><td>Save PDF</td><td><b>Share PDF</b> makes the PDF and opens the share sheet: send it on WhatsApp, Gmail, or save it to Drive or Files.</td></tr>
+        <tr><td>Invoice rows in a table</td><td>Each item is a card. Tap <b>× </b> on a card to remove it.</td></tr>
+        <tr><td>Logo / QR image</td><td>Pick from the gallery or files. Large photos are reduced automatically.</td></tr>
+        <tr><td>Close a window</td><td>Tap <b>Close</b> or use the phone's <b>Back</b> button.</td></tr>
+      </table>
+      <h3>Phone backup</h3>
+      <p>Data is stored inside the app on the phone. <b>Uninstalling the app deletes its invoices</b>; installing a newer APK over it keeps them.
+        Use <b>Create Backup</b> regularly (see <a href="#backup">Backup &amp; Restore</a>) and keep the file on Drive or your computer.</p>
+    </section>
+
+    <!-- 12 -->
+    <section id="faq">
+      <h1>FAQ &amp; Troubleshooting</h1>
+      <details><summary>The invoice says "INVOICE" instead of "TAX INVOICE".</summary>
+        <p>Add your GSTIN in Company Settings. Invoices are titled TAX INVOICE only when a GSTIN is set.</p></details>
+      <details><summary>"GSTIN starts with XX but state code is YY"</summary>
+        <p>The first two digits of a GSTIN are the state code. Check that you selected the correct State, or correct the GSTIN.</p></details>
+      <details><summary>How do I start invoice numbers from a specific number?</summary>
+        <p>Set <b>Next Invoice Number</b> in Company Settings, for example 101, and save. The next invoice will be <code>PREFIX0101</code>.</p></details>
+      <details><summary>My printer prints the A4 layout on a receipt printer (or the other way round).</summary>
+        <p>Change <b>Print Format</b> in Company Settings, and choose the right printer and paper size in the print dialog.</p></details>
+      <details><summary>Can I change the GST rate for one item only?</summary>
+        <p>Yes. Switch to <b>Tax per line item</b> in Company Settings; every row then gets its own GST % box.</p></details>
+      <details><summary>Why can't I save a partial payment?</summary>
+        <p>A partial amount must be more than ₹0 and less than the grand total. If the customer paid the full amount, choose <b>Paid</b>.</p></details>
+      <details><summary>"New total is less than the amount already paid"</summary>
+        <p>You are editing an invoice down below what was already collected. Open <b>Payment</b> for that invoice, remove the extra payment, then save the edit.</p></details>
+      <details><summary>I forgot the PIN on the Android app.</summary>
+        <p>The phone has no reset tool. The only way in is Settings → Apps → Invoice System → Storage → <b>Clear data</b>, which <b>deletes all invoices on the phone</b>. Choose a PIN you will remember, and contact the developer before clearing anything.</p></details>
+      <details><summary>Logo upload fails.</summary>
+        <p>Use a PNG, JPG, WebP or SVG file smaller than 1 MB.</p></details>
+      <details><summary>I forgot my PIN.</summary>
+        <p>Contact the developer (<b>Help → Developer Details</b>). The PIN can be reset on this computer; your invoices, products and settings are kept.</p></details>
+      <details><summary>The app locks too often (or not often enough).</summary>
+        <p>Change <b>Auto-lock after no activity</b> in Company Settings → Security, then click <b>Save Settings</b>.</p></details>
+      <details><summary>Where can I get help?</summary>
+        <p>Open <b>Help → Developer Details</b> for the developer's phone and email.</p></details>
+    </section>
+  </main>
+
+  <script src="tutorial.js"></script>
+</body>
+</html>
