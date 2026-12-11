@@ -1,5 +1,7 @@
 # Invoice System
 
+> **New computer?** Follow [SETUP.txt](SETUP.txt): install, build and troubleshooting for the desktop and Android apps.
+
 An Electron desktop app that creates GST invoices for Indian retail outlets. It stores data in SQLite3.
 
 ## Run

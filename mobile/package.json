@@ -7,10 +7,11 @@
     "build:web": "node scripts/build-web.js",
     "sync": "npm run build:web && npx cap sync android",
     "apk": "npm run sync && bash scripts/gradle.sh assembleDebug && cp android/app/build/outputs/apk/debug/app-debug.apk InvoiceSystem.apk && echo \"APK: mobile/InvoiceSystem.apk\"",
-    "apk:release": "npm run sync && bash scripts/gradle.sh assembleRelease",
+    "apk:release": "npm run sync && bash scripts/gradle.sh assembleRelease && cp android/app/build/outputs/apk/release/app-release.apk InvoiceSystem-release.apk && echo \"APK: mobile/InvoiceSystem-release.apk\"",
     "icons": "python3 scripts/make-icons.py",
     "emu": "bash scripts/run-emulator.sh",
-    "apk:emu": "npm run apk && npm run emu"
+    "apk:emu": "npm run apk && npm run emu",
+    "setup:android": "bash scripts/setup-android.sh"
   },
   "license": "UNLICENSED",
   "dependencies": {
