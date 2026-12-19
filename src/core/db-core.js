@@ -57,10 +57,12 @@ function createStore(driver) {
       customer_name    TEXT DEFAULT '',
       customer_phone   TEXT DEFAULT '',
       customer_address TEXT DEFAULT '',
+      customer_email   TEXT DEFAULT '',
       customer_gstin   TEXT DEFAULT '',
       tax_mode         TEXT NOT NULL CHECK (tax_mode IN ('line','invoice')),
       tax_rate         REAL DEFAULT 0,           -- used when tax_mode = 'invoice'
       igst             INTEGER DEFAULT 0,        -- 1 = inter-state (IGST), 0 = CGST+SGST
+      export_invoice   INTEGER DEFAULT 0,        -- 1 = export / international (no GST shown)
       subtotal         REAL NOT NULL,
       tax_total        REAL NOT NULL,
       round_off        REAL DEFAULT 0,
@@ -112,6 +114,13 @@ function createStore(driver) {
     if (!cols.some((c) => c.name === 'amount_paid')) {
       await run('ALTER TABLE invoices ADD COLUMN amount_paid REAL DEFAULT 0');
     }
+    // Migration: customer email and export / international (no-GST) invoices.
+    if (!cols.some((c) => c.name === 'customer_email')) {
+      await run("ALTER TABLE invoices ADD COLUMN customer_email TEXT DEFAULT ''");
+    }
+    if (!cols.some((c) => c.name === 'export_invoice')) {
+      await run('ALTER TABLE invoices ADD COLUMN export_invoice INTEGER DEFAULT 0');
+    }
 
     // Migration: invoice layout options and QR code.
     const ccols = (await all('PRAGMA table_info(company)')).map((c) => c.name);
@@ -128,14 +137,21 @@ function createStore(driver) {
     if (!icols.includes('product_id')) {
       await run('ALTER TABLE invoice_items ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL');
     }
+    // Speeds up the product list's "used in invoices" count and product deletes.
+    await run('CREATE INDEX IF NOT EXISTS idx_items_product ON invoice_items(product_id)');
+    // Speeds up the invoice list/dashboard date filters at thousands of invoices.
+    await run('CREATE INDEX IF NOT EXISTS idx_invoices_date ON invoices(invoice_date)');
   }
 
   // ---------- Products ----------
   function listProducts() {
+    // LEFT JOIN + GROUP BY (with idx_items_product) instead of a per-product subquery,
+    // so this stays fast with thousands of products and invoice lines.
     return all(
-      `SELECT p.id, p.name, p.sku, p.sales_price,
-              (SELECT COUNT(*) FROM invoice_items i WHERE i.product_id = p.id) AS times_sold
+      `SELECT p.id, p.name, p.sku, p.sales_price, COUNT(i.id) AS times_sold
          FROM products p
+         LEFT JOIN invoice_items i ON i.product_id = p.id
+        GROUP BY p.id
         ORDER BY p.name COLLATE NOCASE`
     );
   }
@@ -258,6 +274,8 @@ function createStore(driver) {
 
   // ---------- Invoice calculation ----------
   function computeInvoice(input, roundOffEnabled) {
+    // Export / international invoices carry no GST at all.
+    const exportInvoice = input.export_invoice ? 1 : 0;
     const taxMode = input.tax_mode === 'line' ? 'line' : 'invoice';
     const items = (input.items || [])
       .filter((it) => String(it.product_name || '').trim())
@@ -265,7 +283,7 @@ function createStore(driver) {
         const unitPrice = round2(it.unit_price || 0);
         const qty = Number(it.qty) || 0;
         const subtotal = round2(unitPrice * qty);
-        const taxRate = taxMode === 'line' ? Number(it.tax_rate) || 0 : 0;
+        const taxRate = exportInvoice ? 0 : (taxMode === 'line' ? Number(it.tax_rate) || 0 : 0);
         const taxAmount = round2((subtotal * taxRate) / 100);
         return {
           sort: i,
@@ -288,9 +306,10 @@ function createStore(driver) {
     }
 
     const subtotal = round2(items.reduce((s, it) => s + it.subtotal, 0));
-    const taxRate = taxMode === 'invoice' ? Number(input.tax_rate) || 0 : 0;
-    const taxTotal =
-      taxMode === 'line'
+    const taxRate = exportInvoice ? 0 : (taxMode === 'invoice' ? Number(input.tax_rate) || 0 : 0);
+    const taxTotal = exportInvoice
+      ? 0
+      : taxMode === 'line'
         ? round2(items.reduce((s, it) => s + it.tax_amount, 0))
         : round2((subtotal * taxRate) / 100);
     const raw = round2(subtotal + taxTotal);
@@ -299,6 +318,7 @@ function createStore(driver) {
     return {
       tax_mode: taxMode,
       tax_rate: taxRate,
+      export_invoice: exportInvoice,
       subtotal,
       tax_total: taxTotal,
       round_off: round2(grand - raw),
@@ -329,10 +349,12 @@ function createStore(driver) {
         input.customer_name || '',
         input.customer_phone || '',
         input.customer_address || '',
+        (input.customer_email || '').trim(),
         (input.customer_gstin || '').toUpperCase(),
         calc.tax_mode,
         calc.tax_rate,
         input.igst ? 1 : 0,
+        calc.export_invoice,
         calc.subtotal,
         calc.tax_total,
         calc.round_off,
@@ -351,7 +373,8 @@ function createStore(driver) {
         }
         await run(
           `UPDATE invoices SET invoice_date=?, customer_name=?, customer_phone=?, customer_address=?,
-             customer_gstin=?, tax_mode=?, tax_rate=?, igst=?, subtotal=?, tax_total=?, round_off=?,
+             customer_email=?, customer_gstin=?, tax_mode=?, tax_rate=?, igst=?, export_invoice=?,
+             subtotal=?, tax_total=?, round_off=?,
              grand_total=?, notes=?, updated_at=datetime('now','localtime')
            WHERE id = ?`,
           [...header, input.id]
@@ -373,9 +396,10 @@ function createStore(driver) {
 
       const { lastID } = await run(
         `INSERT INTO invoices (invoice_date, customer_name, customer_phone, customer_address,
-           customer_gstin, tax_mode, tax_rate, igst, subtotal, tax_total, round_off, grand_total,
+           customer_email, customer_gstin, tax_mode, tax_rate, igst, export_invoice,
+           subtotal, tax_total, round_off, grand_total,
            notes, invoice_no)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [...header, invoiceNo]
       );
       await insertItems(lastID, calc.items);
@@ -482,6 +506,28 @@ function createStore(driver) {
     return (await all(`PRAGMA table_info(${table})`)).map((c) => c.name);
   }
 
+  // Insert many rows with few statements (multi-row VALUES), so restoring a large backup is
+  // fast: one database round-trip per ~80 rows instead of one per row. Rows are grouped by
+  // their column set (a backup's rows all share one), and chunked to stay under SQLite's
+  // 999-parameter limit.
+  async function bulkInsert(table, prepared) {
+    let i = 0;
+    while (i < prepared.length) {
+      const names = prepared[i].names;
+      const sig = names.join(',');
+      const maxRows = Math.max(1, Math.floor(900 / Math.max(1, names.length)));
+      const group = [];
+      while (i < prepared.length && prepared[i].names.join(',') === sig && group.length < maxRows) {
+        group.push(prepared[i].row);
+        i += 1;
+      }
+      const oneRow = `(${names.map(() => '?').join(',')})`;
+      const params = [];
+      for (const r of group) for (const n of names) params.push(r[n]);
+      await run(`INSERT INTO ${table} (${names.join(',')}) VALUES ${group.map(() => oneRow).join(',')}`, params);
+    }
+  }
+
   async function exportData(source = '') {
     const tables = {};
     for (const t of BACKUP_TABLES) {
@@ -551,6 +597,7 @@ function createStore(driver) {
 
       for (const table of BACKUP_TABLES) {
         const cols = new Set(await columnsOf(table)); // only columns this version knows (safe names)
+        const prepared = [];
         for (const src of t[table]) {
           const row = { ...src };
           if (table === 'company') {
@@ -563,12 +610,9 @@ function createStore(driver) {
             throw new Error(`Backup file is damaged: ${table} row ${row.id} has no invoice.`);
           }
           if (table === 'invoice_items' && row.product_id != null && !productIds.has(row.product_id)) row.product_id = null;
-          const names = Object.keys(row).filter((k) => cols.has(k));
-          await run(
-            `INSERT INTO ${table} (${names.join(', ')}) VALUES (${names.map(() => '?').join(', ')})`,
-            names.map((k) => row[k])
-          );
+          prepared.push({ names: Object.keys(row).filter((k) => cols.has(k)), row });
         }
+        await bulkInsert(table, prepared);
       }
       // A backup always has the company row; make sure one exists anyway.
       await run(`INSERT OR IGNORE INTO company (id, pin_hash, pin_salt, lock_minutes) VALUES (1, ?, ?, ?)`,

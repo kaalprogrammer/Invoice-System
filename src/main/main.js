@@ -61,6 +61,9 @@ function openPrintWindow(query) {
   });
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(RENDERER, 'print.html'), { query });
+  // Return keyboard focus to the main window when the preview closes (on Linux the parent can
+  // otherwise stay unfocused, so typing in the next field does nothing until you click the window).
+  win.on('closed', () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.focus(); });
 }
 
 let developerWindow;
@@ -99,8 +102,16 @@ function openTutorialWindow() {
 }
 
 // ---------- App lock ----------
+function readRecovery() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'recovery.json'), 'utf8'));
+  } catch {
+    return { enabled: false };
+  }
+}
 const security = createSecurity({
   db,
+  recovery: readRecovery(),
   onLockChanged(locked, reason) {
     if (locked) {
       // Close every window that could show business data (print previews etc.).
@@ -178,6 +189,10 @@ function registerIpc() {
   handle('invoice:list', (filters) => db.listInvoices(filters));
   handle('invoice:delete', (id) => db.deleteInvoice(Number(id)));
   handle('invoice:preview', (id) => openPrintWindow({ id: String(Number(id)) }));
+  handle('invoice:statement', (ids) => openPrintWindow({
+    statement: '1',
+    ids: (Array.isArray(ids) ? ids : []).map((n) => Number(n)).filter((n) => n > 0).join(','),
+  }));
 
   // Sample-invoice preview from Company Settings, using settings that may not be saved yet.
   let previewDraft = null;

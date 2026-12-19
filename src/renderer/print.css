@@ -23,7 +23,16 @@ body {
 .a4 {
   width: 210mm; min-height: 297mm; margin: 0 auto; padding: 12mm; background: #fff;
   box-shadow: 0 2px 12px rgba(0,0,0,.15); display: flex; flex-direction: column;
+  position: relative; overflow: hidden;
 }
+/* Logo watermark sits faintly behind the invoice content. */
+.a4 > .watermark {
+  position: absolute; inset: 0; z-index: 0;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; opacity: 0.06;
+}
+.a4 > .watermark img { width: 65%; max-width: 420px; object-fit: contain; }
+.a4 > *:not(.watermark) { position: relative; z-index: 1; }
 .inv-head { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--accent, #1f3b6e); }
 .company { display: flex; gap: 14px; align-items: flex-start; }
 .company .logo { width: 80px; max-height: 80px; object-fit: contain; }
@@ -78,6 +87,10 @@ table.totals .due td { font-weight: 700; }
 .sign-line { margin-top: 40px; border-top: 1px solid #444; display: inline-block; padding-top: 4px; min-width: 160px; text-align: center; }
 footer { margin-top: auto; padding-top: 16px; text-align: center; font-weight: 600; color: var(--accent, #1f3b6e); }
 .gen { text-align: center; font-size: 10px; color: #888; margin-top: 4px; }
+
+/* Customer statement: emphasise the amounts still to collect. */
+table.items td.st-due { color: #b42727; font-weight: 600; }
+.a4.statement table.totals .grand td { color: #b42727; }
 
 /* ---------- Thermal 80mm ---------- */
 .thermal {

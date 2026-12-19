@@ -10,7 +10,8 @@
     "dist": "electron-builder",
     "desktop:install": "node scripts/desktop-entry.js",
     "desktop:remove": "node scripts/desktop-entry.js --remove",
-    "reset-pin": "node scripts/reset-pin.js"
+    "reset-pin": "node scripts/reset-pin.js",
+    "set-master-pin": "node scripts/set-master-pin.js"
   },
   "author": "",
   "license": "UNLICENSED",

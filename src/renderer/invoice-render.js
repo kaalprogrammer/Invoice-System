@@ -11,6 +11,9 @@ const DEFAULT_LAYOUT = {
   title: '',                    // empty = automatic (TAX INVOICE / INVOICE)
   signature_label: 'Authorised Signatory',
   show_logo: true,
+  show_watermark: false,         // logo shown faintly in the page background
+  show_customer_email: false,    // show the Customer Email field on invoices
+  enable_export: false,          // allow export / international (no-GST) invoices
   show_description: true,
   show_words: true,
   show_tax_summary: true,
@@ -134,9 +137,11 @@ const nl2br = (s) => esc(s).replace(/\n/g, '<br />');
 // ------------------------------------------------------------------ A4
 function renderA4(c, inv, qrSrc) {
   const L = getLayout(c);
-  const line = inv.tax_mode === 'line';
-  const summary = taxSummary(inv);
-  const title = esc(L.title.trim()) || (c.gstin ? 'TAX INVOICE' : 'INVOICE');
+  const exportInv = !!inv.export_invoice;
+  const line = inv.tax_mode === 'line' && !exportInv;
+  const summary = exportInv ? [] : taxSummary(inv);
+  // Export / international invoices never carry GST wording.
+  const title = esc(L.title.trim()) || (exportInv ? 'INVOICE' : (c.gstin ? 'TAX INVOICE' : 'INVOICE'));
 
   const head = line
     ? `<th class="sn">#</th><th>Product</th><th class="num">Unit Price</th><th class="num">Qty</th>
@@ -180,7 +185,8 @@ function renderA4(c, inv, qrSrc) {
   const custLines = [
     inv.customer_address,
     inv.customer_phone && `Mobile: ${inv.customer_phone}`,
-    inv.customer_gstin && `GSTIN: ${inv.customer_gstin}`,
+    L.show_customer_email && inv.customer_email && `Email: ${inv.customer_email}`,
+    !exportInv && inv.customer_gstin && `GSTIN: ${inv.customer_gstin}`,
   ].filter(Boolean);
 
   let qrBlock = '';
@@ -191,15 +197,18 @@ function renderA4(c, inv, qrSrc) {
   }
 
   const cls = [`tpl-${L.template}`, `fs-${L.font_size}`, `logo-${L.logo_position}`, `logo-${L.logo_size}`].join(' ');
+  const watermark = L.show_watermark && c.logo
+    ? `<div class="watermark"><img src="${c.logo}" alt="" /></div>` : '';
   return `
   <div class="a4 ${cls}" style="--accent:${L.accent};--accent-6:${tint(L.accent, 0.06)};--accent-8:${tint(L.accent, 0.08)}">
+    ${watermark}
     <header class="inv-head">
       <div class="company">
         ${L.show_logo && c.logo ? `<img class="logo" src="${c.logo}" alt="" />` : ''}
         <div class="company-info">
           <h1>${esc(c.name)}</h1>
           ${companyLines(c).map((l) => `<div>${esc(l)}</div>`).join('')}
-          ${c.gstin ? `<div><b>GSTIN:</b> ${esc(c.gstin)}</div>` : ''}
+          ${!exportInv && c.gstin ? `<div><b>GSTIN:</b> ${esc(c.gstin)}</div>` : ''}
           ${c.pan ? `<div><b>PAN:</b> ${esc(c.pan)}</div>` : ''}
         </div>
       </div>
@@ -209,7 +218,7 @@ function renderA4(c, inv, qrSrc) {
         <table>
           <tr><td>Invoice No</td><td><b>${esc(inv.invoice_no)}</b></td></tr>
           <tr><td>Date</td><td>${fmtDate(inv.invoice_date)}</td></tr>
-          <tr><td>Supply</td><td>${inv.igst ? 'Inter-state' : 'Intra-state'}</td></tr>
+          ${exportInv ? '' : `<tr><td>Supply</td><td>${inv.igst ? 'Inter-state' : 'Intra-state'}</td></tr>`}
         </table>
       </div>
     </header>
@@ -265,9 +274,10 @@ function tint(hex, amount) {
 // ------------------------------------------------------------------ Thermal 80mm
 function renderThermal(c, inv, qrSrc) {
   const L = getLayout(c);
-  const line = inv.tax_mode === 'line';
-  const summary = taxSummary(inv);
-  const title = esc(L.title.trim()) || (c.gstin ? 'TAX INVOICE' : 'INVOICE');
+  const exportInv = !!inv.export_invoice;
+  const line = inv.tax_mode === 'line' && !exportInv;
+  const summary = exportInv ? [] : taxSummary(inv);
+  const title = esc(L.title.trim()) || (exportInv ? 'INVOICE' : (c.gstin ? 'TAX INVOICE' : 'INVOICE'));
   const items = inv.items.map((it) => `
     <div class="t-item">
       <div class="t-name">${esc(it.product_name)}</div>
@@ -298,13 +308,14 @@ function renderThermal(c, inv, qrSrc) {
       ${L.show_logo && c.logo ? `<img class="t-logo" src="${c.logo}" alt="" />` : ''}
       <div class="t-company">${esc(c.name)}</div>
       ${companyLines(c).map((l) => `<div>${esc(l)}</div>`).join('')}
-      ${c.gstin ? `<div>GSTIN: ${esc(c.gstin)}</div>` : ''}
+      ${!exportInv && c.gstin ? `<div>GSTIN: ${esc(c.gstin)}</div>` : ''}
       <div class="t-title">${title}</div>
     </div>
     <div class="t-row"><span>No: ${esc(inv.invoice_no)}</span><span>${fmtDate(inv.invoice_date)}</span></div>
     ${inv.customer_name ? `<div>Customer: ${esc(inv.customer_name)}</div>` : ''}
     ${inv.customer_phone ? `<div>Mobile: ${esc(inv.customer_phone)}</div>` : ''}
-    ${inv.customer_gstin ? `<div>GSTIN: ${esc(inv.customer_gstin)}</div>` : ''}
+    ${L.show_customer_email && inv.customer_email ? `<div>Email: ${esc(inv.customer_email)}</div>` : ''}
+    ${!exportInv && inv.customer_gstin ? `<div>GSTIN: ${esc(inv.customer_gstin)}</div>` : ''}
     <div class="t-sep"></div>
     ${items}
     <div class="t-sep"></div>
@@ -324,6 +335,192 @@ function renderThermal(c, inv, qrSrc) {
 
 function renderInvoice(c, inv, qrSrc) {
   return c.print_format === 'thermal' ? renderThermal(c, inv, qrSrc) : renderA4(c, inv, qrSrc);
+}
+
+// ------------------------------------------------------------------ customer statement
+/** One row per selected invoice + the combined totals (amounts still to collect). */
+function statementData(invoices) {
+  const rows = invoices.map((inv) => ({
+    no: inv.invoice_no,
+    date: inv.invoice_date,
+    total: Number(inv.grand_total) || 0,
+    paid: Number(inv.amount_paid) || 0,
+    balance: Number(inv.balance) || 0,
+    status: inv.status,
+  }));
+  const totals = rows.reduce((a, r) => ({
+    total: round2(a.total + r.total),
+    paid: round2(a.paid + r.paid),
+    balance: round2(a.balance + r.balance),
+  }), { total: 0, paid: 0, balance: 0 });
+  return { rows, totals };
+}
+
+/** UPI deep link for an arbitrary amount (the statement's total due). */
+function upiLinkAmount(c, amount, note) {
+  const params = [
+    `pa=${c.upi_id.trim()}`,
+    `pn=${encodeURIComponent(c.name || '')}`,
+    `am=${(Number(amount) || 0).toFixed(2)}`,
+    'cu=INR',
+    `tn=${encodeURIComponent(note || 'Account payment')}`,
+  ];
+  return `upi://pay?${params.join('&')}`;
+}
+
+/** QR for the whole outstanding amount (needs a valid UPI id and window.api). Null otherwise. */
+async function resolveStatementQr(c, amount) {
+  if (!(amount > 0) || !UPI_RE.test(c.upi_id || '')) return null;
+  return window.api.makeQr(upiLinkAmount(c, amount, 'Account payment'));
+}
+
+function statementPeriod(invoices) {
+  const dates = invoices.map((i) => i.invoice_date).filter(Boolean).sort();
+  if (!dates.length) return '';
+  return dates[0] === dates[dates.length - 1]
+    ? fmtDate(dates[0])
+    : `${fmtDate(dates[0])} to ${fmtDate(dates[dates.length - 1])}`;
+}
+
+function renderStatementA4(c, invoices, qrSrc) {
+  const L = getLayout(c);
+  const { rows, totals } = statementData(invoices);
+  const first = invoices[0] || {};
+  const period = statementPeriod(invoices);
+
+  const custLines = [
+    first.customer_address,
+    first.customer_phone && `Mobile: ${first.customer_phone}`,
+    first.customer_gstin && `GSTIN: ${first.customer_gstin}`,
+  ].filter(Boolean);
+
+  const body = rows.map((r, i) => `
+    <tr>
+      <td class="sn">${i + 1}</td>
+      <td><div class="pname">${esc(r.no)}</div></td>
+      <td>${fmtDate(r.date)}</td>
+      <td class="num">${fmt(r.total)}</td>
+      <td class="num">${fmt(r.paid)}</td>
+      <td class="num ${r.balance > 0 ? 'st-due' : ''}">${fmt(r.balance)}</td>
+    </tr>`).join('');
+
+  let qrBlock = '';
+  if (qrSrc) {
+    qrBlock = `<div class="qr-box qr-${L.qr_size}"><img src="${qrSrc}" alt="QR" />
+      <div><b>${esc(L.qr_caption || 'Scan & Pay')}</b><div>Pay total due: ₹ ${fmt(totals.balance)}</div>${c.upi_id ? `<div>UPI: ${esc(c.upi_id)}</div>` : ''}</div></div>`;
+  }
+
+  const cls = [`tpl-${L.template}`, `fs-${L.font_size}`, `logo-${L.logo_position}`, `logo-${L.logo_size}`].join(' ');
+  return `
+  <div class="a4 statement ${cls}" style="--accent:${L.accent};--accent-6:${tint(L.accent, 0.06)};--accent-8:${tint(L.accent, 0.08)}">
+    <header class="inv-head">
+      <div class="company">
+        ${L.show_logo && c.logo ? `<img class="logo" src="${c.logo}" alt="" />` : ''}
+        <div class="company-info">
+          <h1>${esc(c.name)}</h1>
+          ${companyLines(c).map((l) => `<div>${esc(l)}</div>`).join('')}
+          ${c.gstin ? `<div><b>GSTIN:</b> ${esc(c.gstin)}</div>` : ''}
+        </div>
+      </div>
+      <div class="meta">
+        <h2>STATEMENT</h2>
+        <table>
+          <tr><td>Date</td><td><b>${fmtDate(todayISO())}</b></td></tr>
+          ${period ? `<tr><td>Period</td><td>${period}</td></tr>` : ''}
+          <tr><td>Invoices</td><td>${rows.length}</td></tr>
+        </table>
+      </div>
+    </header>
+
+    <section class="bill-to">
+      <div class="label">Statement For</div>
+      <div class="cname">${esc(first.customer_name) || 'Customer'}</div>
+      ${custLines.map((l) => `<div>${esc(l)}</div>`).join('')}
+    </section>
+
+    <table class="items">
+      <thead><tr>
+        <th class="sn">#</th><th>Invoice No</th><th>Date</th>
+        <th class="num">Total</th><th class="num">Paid</th><th class="num">Balance Due</th>
+      </tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr>
+        <td></td><td colspan="2">Total (${rows.length} invoices)</td>
+        <td class="num">${fmt(totals.total)}</td><td class="num">${fmt(totals.paid)}</td><td class="num">${fmt(totals.balance)}</td>
+      </tr></tfoot>
+    </table>
+
+    <section class="summary">
+      <div class="left">
+        <div class="words"><b>Total due in words:</b><br />${numberToWordsIN(totals.balance)}</div>
+        ${qrBlock}
+        ${L.show_terms && c.terms ? `<div class="block terms"><b>Terms &amp; Conditions:</b><br />${nl2br(c.terms)}</div>` : ''}
+      </div>
+      <div class="right">
+        <table class="totals">
+          <tr><td>Total Amount</td><td class="num">₹ ${fmt(totals.total)}</td></tr>
+          <tr class="paid-row"><td>Amount Paid</td><td class="num">₹ ${fmt(totals.paid)}</td></tr>
+          <tr class="grand"><td>Total Due</td><td class="num">₹ ${fmt(totals.balance)}</td></tr>
+        </table>
+        ${L.show_signature ? `<div class="sign">
+          <div>For <b>${esc(c.name)}</b></div>
+          <div class="sign-line">${esc(L.signature_label || 'Authorised Signatory')}</div>
+        </div>` : ''}
+      </div>
+    </section>
+
+    ${L.show_footer && c.footer_note ? `<footer>${esc(c.footer_note)}</footer>` : '<footer class="empty"></footer>'}
+    ${L.show_generated ? '<div class="gen">This is a computer generated statement of account.</div>' : ''}
+  </div>`;
+}
+
+function renderStatementThermal(c, invoices, qrSrc) {
+  const L = getLayout(c);
+  const { rows, totals } = statementData(invoices);
+  const first = invoices[0] || {};
+  const list = rows.map((r) => `
+    <div class="t-item">
+      <div class="t-row"><span class="t-name">${esc(r.no)}</span><span>${fmtDate(r.date)}</span></div>
+      <div class="t-row t-desc"><span>Total ${fmt(r.total)} &middot; Paid ${fmt(r.paid)}</span><span>Due ${fmt(r.balance)}</span></div>
+    </div>`).join('');
+
+  let qrBlock = '';
+  if (qrSrc) {
+    qrBlock = `<div class="t-center t-qr qr-${L.qr_size}">
+      <div class="t-name">${esc(L.qr_caption || 'Scan & Pay')}</div>
+      <img src="${qrSrc}" alt="QR" />
+      <div class="t-desc">Pay total due: ₹ ${fmt(totals.balance)}</div>
+    </div><div class="t-sep"></div>`;
+  }
+
+  return `
+  <div class="thermal fs-${L.font_size}">
+    <div class="t-center">
+      ${L.show_logo && c.logo ? `<img class="t-logo" src="${c.logo}" alt="" />` : ''}
+      <div class="t-company">${esc(c.name)}</div>
+      ${companyLines(c).map((l) => `<div>${esc(l)}</div>`).join('')}
+      <div class="t-title">STATEMENT</div>
+    </div>
+    <div class="t-row"><span>Date: ${fmtDate(todayISO())}</span><span>${rows.length} inv</span></div>
+    ${first.customer_name ? `<div>Customer: ${esc(first.customer_name)}</div>` : ''}
+    ${first.customer_phone ? `<div>Mobile: ${esc(first.customer_phone)}</div>` : ''}
+    <div class="t-sep"></div>
+    ${list}
+    <div class="t-sep"></div>
+    <div class="t-row"><span>Total</span><span>${fmt(totals.total)}</span></div>
+    <div class="t-row"><span>Paid</span><span>${fmt(totals.paid)}</span></div>
+    <div class="t-row t-grand"><span>TOTAL DUE</span><span>₹ ${fmt(totals.balance)}</span></div>
+    <div class="t-sep"></div>
+    ${qrBlock}
+    ${L.show_words ? `<div class="t-desc">${numberToWordsIN(totals.balance)}</div>` : ''}
+    ${L.show_footer && c.footer_note ? `<div class="t-center t-footer">${esc(c.footer_note)}</div>` : ''}
+  </div>`;
+}
+
+function renderStatement(c, invoices, qrSrc) {
+  return c.print_format === 'thermal'
+    ? renderStatementThermal(c, invoices, qrSrc)
+    : renderStatementA4(c, invoices, qrSrc);
 }
 
 function pageCss(c) {
@@ -364,7 +561,9 @@ function sampleInvoice(c) {
     customer_name: 'Sample Customer',
     customer_phone: '98765 43210',
     customer_address: '12, Station Road',
+    customer_email: 'customer@example.com',
     customer_gstin: '',
+    export_invoice: 0,
     tax_mode: lineMode ? 'line' : 'invoice',
     tax_rate: lineMode ? 0 : defRate,
     igst: 0,

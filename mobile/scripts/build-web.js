@@ -33,7 +33,10 @@ esbuild.buildSync({
   platform: 'browser',
   target: ['chrome100'],
   outfile: path.join(WWW, 'js', 'api.js'),
-  define: { 'process.env.APP_VERSION': JSON.stringify(version) },
+  define: {
+    'process.env.APP_VERSION': JSON.stringify(version),
+    'process.env.TEST_HOOKS': JSON.stringify(process.env.TEST_HOOKS || ''),
+  },
   minify: true,
   legalComments: 'none',
   logLevel: 'warning',

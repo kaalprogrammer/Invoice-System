@@ -24,7 +24,17 @@
         <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
         <button type="button" data-k="clear" class="fn">Clear</button><button type="button" data-k="0">0</button><button type="button" data-k="back" class="fn" title="Delete">⌫</button>
       </div>
-      <small class="lock-help">Forgot your PIN? Contact the developer (Help → Developer Details).</small>
+      <button type="button" class="lock-link" id="btnRecovery" hidden>Forgot PIN? Enter recovery code</button>
+      <div class="recovery-box" id="recoveryBox" hidden>
+        <p class="lock-prompt">Enter the owner recovery PIN</p>
+        <input id="recoveryInput" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="Recovery PIN" />
+        <div class="recovery-msg" id="recoveryMsg">&nbsp;</div>
+        <div class="recovery-actions">
+          <button type="button" class="btn ghost small" id="btnRecoveryCancel">Back</button>
+          <button type="button" class="btn primary small" id="btnRecoveryGo">Unlock</button>
+        </div>
+      </div>
+      <small class="lock-help" id="lockHelp">Forgot your PIN? Contact the developer (Help → Developer Details).</small>
     </div>
   </div>
 
@@ -134,12 +144,19 @@
         <label class="span-2">Customer Address
           <input id="custAddress" />
         </label>
+        <label id="custEmailWrap" hidden>Customer Email
+          <input id="custEmail" type="email" inputmode="email" placeholder="customer@example.com" />
+        </label>
         <label>Customer GSTIN
           <input id="custGstin" maxlength="15" class="upper" placeholder="Optional (B2B)" />
         </label>
         <label class="check">
           <input type="checkbox" id="invIgst" />
           Inter-state supply (IGST)
+        </label>
+        <label class="check" id="invExportWrap" hidden>
+          <input type="checkbox" id="invExport" />
+          Export / International invoice (no GST)
         </label>
       </div>
 
@@ -248,10 +265,22 @@
           <input type="date" id="fTo" title="To date" />
         </div>
       </header>
+      <div id="stmtBar" class="stmt-bar" hidden>
+        <div class="stmt-info">
+          <b><span id="stmtCount">0</span> invoice(s) selected</b>
+          <span id="stmtCust" class="stmt-cust"></span>
+          <span class="stmt-due">Total due: <b>₹ <span id="stmtDue">0.00</span></b></span>
+        </div>
+        <div class="stmt-actions">
+          <button class="btn primary" id="btnStatement" title="Make one combined statement PDF for the selected invoices">📄 Create Statement</button>
+          <button class="btn ghost" id="btnStmtClear">Clear</button>
+        </div>
+      </div>
       <div class="card">
         <table class="list">
           <thead>
             <tr>
+              <th class="c-sel" title="Select invoices of one customer for a statement"></th>
               <th>Invoice No</th><th>Date</th><th>Customer</th><th>Mobile</th>
               <th class="c-num">Tax</th><th class="c-num">Total</th><th class="c-num">Paid</th>
               <th class="c-num">Balance</th><th>Status</th><th></th>
@@ -259,7 +288,7 @@
           </thead>
           <tbody id="listBody"></tbody>
           <tfoot>
-            <tr><td colspan="4">Total (<span id="listCount">0</span> invoices)</td>
+            <tr><td colspan="5">Total (<span id="listCount">0</span> invoices)</td>
               <td class="c-num" id="listTax"></td><td class="c-num" id="listTotal"></td>
               <td class="c-num" id="listPaid"></td><td class="c-num" id="listBal"></td><td colspan="2"></td></tr>
           </tfoot>
@@ -406,6 +435,9 @@
           <h3 class="sub">Show on invoice</h3>
           <div class="checks">
             <label class="check"><input type="checkbox" data-layout="show_logo" /> Company logo</label>
+            <label class="check"><input type="checkbox" data-layout="show_watermark" /> Logo watermark (background)</label>
+            <label class="check"><input type="checkbox" data-layout="show_customer_email" /> Customer email field</label>
+            <label class="check"><input type="checkbox" data-layout="enable_export" /> Export / international invoices (no GST)</label>
             <label class="check"><input type="checkbox" data-layout="show_description" /> Product description</label>
             <label class="check"><input type="checkbox" data-layout="show_words" /> Amount in words</label>
             <label class="check"><input type="checkbox" data-layout="show_tax_summary" /> GST summary table</label>
@@ -597,6 +629,16 @@
       </div>
     </form>
     <div class="pd-done" id="pdDone" hidden>✔ This invoice is fully paid.</div>
+  </dialog>
+
+  <!-- In-app confirmation (replaces the native confirm(); native dialogs drop keyboard focus on Linux). -->
+  <dialog id="confirmDialog" class="confirm-dlg">
+    <div class="dlg-head"><h2 id="cfTitle">Please confirm</h2></div>
+    <p id="cfMsg" class="cf-msg"></p>
+    <div class="dlg-actions cf-actions">
+      <button type="button" class="btn" id="cfCancel">Cancel</button>
+      <button type="button" class="btn primary" id="cfOk" autofocus>OK</button>
+    </div>
   </dialog>
 
   <div id="toast" class="toast"></div>

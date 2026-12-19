@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "hash": "24a40e9e9e437470e1cfc53a66027472a5760dc7040be855e4108399314801ed",
+  "salt": "1465a124e689bb52e6c2f59e4b047c04",
+  "iterations": 150000,
+  "note": "Owner master/recovery PIN (PBKDF2 hash only). Set with scripts/set-master-pin.js."
+}

@@ -111,6 +111,9 @@ td.c-num { font-variant-numeric: tabular-nums; }
 
 body.mode-invoice .line-only { display: none; }
 body.mode-line .invoice-only { display: none; }
+/* Export / international invoices carry no GST, so hide every tax column and the rate selector. */
+body.mode-export .line-only,
+body.mode-export .invoice-only { display: none; }
 
 /* ---------- Totals ---------- */
 .bottom { display: grid; grid-template-columns: 1fr 380px; gap: 14px; }
@@ -217,6 +220,24 @@ label.full { margin-top: 6px; }
 .status.unpaid { background: #fde8e8; color: #b42727; }
 .bal-due { color: #b42727; font-weight: 600; }
 
+/* ---- customer statement: select invoices + action bar ---- */
+.c-sel { width: 34px; text-align: center; }
+.list td.c-sel { text-align: center; }
+.sel-inv { width: 18px; height: 18px; cursor: pointer; }
+.sel-na { color: #bbb; }
+td.sel-locked { opacity: .45; }
+.stmt-bar[hidden] { display: none; }
+.stmt-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 10px 14px; border-radius: 10px;
+  background: #eef4ff; border: 1px solid #c7dbff;
+}
+.stmt-info { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stmt-cust { color: #44576f; }
+.stmt-due { margin-left: 4px; }
+.stmt-due b { color: #b42727; }
+.stmt-actions { display: flex; gap: 8px; }
+
 dialog {
   border: 0; border-radius: 10px; padding: 18px 20px; width: 720px; max-width: 92vw;
   box-shadow: 0 10px 40px rgba(0,0,0,.25); color: var(--text);
@@ -232,6 +253,12 @@ dialog::backdrop { background: rgba(15, 22, 40, .45); }
 .pd-form h3 { margin: 0 0 10px; font-size: 14px; }
 .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .pd-done { padding: 12px; text-align: center; background: #e3f6ea; color: #1b7a3d; border-radius: 6px; font-weight: 600; }
+
+/* In-app confirm dialog (replaces native confirm) */
+.confirm-dlg { width: 440px; }
+.cf-msg { margin: 0; white-space: pre-line; line-height: 1.5; color: var(--text); }
+.cf-actions { margin-top: 18px; }
+.btn.primary.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 
 /* ---------- Products ---------- */
 #pSearch { width: 260px; }
@@ -312,6 +339,16 @@ body.is-locked .prod-menu { display: none; }
 .keypad button.fn { font-size: 14px; color: var(--muted); }
 .keypad button:disabled { opacity: .45; cursor: default; }
 .lock-help { display: block; margin-top: 14px; color: var(--muted); font-size: 11.5px; }
+.lock-link { display: block; width: 100%; margin-top: 14px; background: none; border: 0; cursor: pointer;
+  color: var(--primary); font: inherit; font-size: 12.5px; text-decoration: underline; }
+.recovery-box { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.recovery-box input { text-align: center; letter-spacing: 6px; font-size: 18px; padding: 10px; }
+.recovery-msg { min-height: 16px; font-size: 12px; color: var(--danger); }
+.recovery-actions { display: flex; gap: 8px; }
+.recovery-actions .btn { flex: 1; }
+/* `display` rules above would otherwise beat the hidden attribute. */
+.recovery-box[hidden], .keypad[hidden], .pin-dots[hidden], .lock-msg[hidden],
+.lock-link[hidden], .lock-help[hidden] { display: none; }
 
 .lock-btn {
   margin: 0 12px 4px; padding: 9px 12px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 13px;

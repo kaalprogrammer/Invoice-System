@@ -20,8 +20,12 @@ function isWeakPin(pin) {
   return up || down; // 1234, 4321 …
 }
 
-// crypto: { hashPin(pin, saltHex) -> Promise<hex>, randomSalt() -> hex, equalHex(a, b) -> bool }
-function createSecurity({ db, onLockChanged, crypto }) {
+const MASTER_RE = /^\d{4,12}$/; // recovery / master PIN: 4-12 digits
+
+// crypto:    { hashPin(pin, saltHex) -> Promise<hex>, randomSalt() -> hex, equalHex(a, b) -> bool,
+//              hashMaster(code, saltHex) -> Promise<hex> }   (hashMaster is platform-neutral PBKDF2)
+// recovery:  { enabled, hash, salt } from src/config/recovery.json, or undefined/{enabled:false}
+function createSecurity({ db, onLockChanged, crypto, recovery }) {
   const st = {
     locked: false,
     hasPin: false,
@@ -46,6 +50,17 @@ function createSecurity({ db, onLockChanged, crypto }) {
     return crypto.equalHex(await crypto.hashPin(String(pin), rec.pin_salt), rec.pin_hash);
   }
 
+  const hasRecovery = () => !!(recovery && recovery.enabled && recovery.hash && recovery.salt && crypto.hashMaster);
+
+  // Master / recovery PIN: the owner's fixed code that opens ANY device, for when a shop
+  // forgets its own PIN. Configured in src/config/recovery.json (see scripts/set-master-pin.js).
+  async function verifyMaster(code) {
+    if (!hasRecovery()) return false;
+    const s = String(code);
+    if (!MASTER_RE.test(s)) return false;
+    return crypto.equalHex(await crypto.hashMaster(s, recovery.salt), recovery.hash);
+  }
+
   function lock(reason = 'manual') {
     if (!st.hasPin || st.locked) return false;
     st.locked = true;
@@ -65,6 +80,7 @@ function createSecurity({ db, onLockChanged, crypto }) {
       lockMinutes: st.lockMinutes,
       blockedFor: blockedFor(),
       company: (rec && rec.name) || '',
+      hasRecovery: hasRecovery(),
     };
   }
 
@@ -72,7 +88,10 @@ function createSecurity({ db, onLockChanged, crypto }) {
     const wait = blockedFor();
     if (wait) return { ok: false, blockedFor: wait };
     if (!st.locked) return { ok: true };
-    if (!PIN_RE.test(String(pin)) || !(await verify(pin))) {
+    const s = String(pin);
+    const normalOk = PIN_RE.test(s) && (await verify(s));
+    const masterOk = !normalOk && (await verifyMaster(s));
+    if (!normalOk && !masterOk) {
       st.failed += 1;
       if (st.failed >= MAX_TRIES) {
         st.blockedUntil = Date.now() + PAUSE_SECONDS * 1000 * 2 ** st.pauses;
@@ -86,8 +105,8 @@ function createSecurity({ db, onLockChanged, crypto }) {
     st.failed = 0;
     st.pauses = 0;
     st.lastActivity = Date.now();
-    onLockChanged(false, 'unlock');
-    return { ok: true };
+    onLockChanged(false, masterOk ? 'recovery' : 'unlock');
+    return { ok: true, recovery: masterOk };
   }
 
   async function setPin({ current, pin, confirm }) {

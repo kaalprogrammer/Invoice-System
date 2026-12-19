@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('api', {
   listInvoices: (filters) => call('invoice:list', filters),
   deleteInvoice: (id) => call('invoice:delete', id),
   previewInvoice: (id) => call('invoice:preview', id),
+  previewStatement: (ids) => call('invoice:statement', ids),
   listProducts: () => call('product:list'),
   saveProduct: (data) => call('product:save', data),
   deleteProduct: (id) => call('product:delete', id),

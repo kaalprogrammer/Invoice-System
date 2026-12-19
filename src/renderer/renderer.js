@@ -27,6 +27,26 @@ function toast(msg, isError = false) {
   toastTimer = setTimeout(() => t.classList.remove('show'), isError ? 4000 : 2200);
 }
 
+// In-app replacement for window.confirm(). Native confirm/alert on Linux Electron make the window
+// lose keyboard focus afterwards (the caret blinks but typing does nothing) - worse when opened over
+// a modal <dialog>. This HTML dialog keeps focus inside the page. Returns a Promise<boolean>.
+function confirmDialog(message, { okText = 'OK', danger = false, title = 'Please confirm' } = {}) {
+  const dlg = $('#confirmDialog');
+  $('#cfMsg').textContent = message;
+  $('#cfTitle').textContent = title;
+  const ok = $('#cfOk');
+  ok.textContent = okText;
+  ok.classList.toggle('danger', !!danger);
+  dlg.returnValue = '';
+  dlg.showModal();
+  ok.focus();
+  return new Promise((resolve) => {
+    dlg.addEventListener('close', () => resolve(dlg.returnValue === 'ok'), { once: true });
+  });
+}
+$('#cfOk').addEventListener('click', () => $('#confirmDialog').close('ok'));
+$('#cfCancel').addEventListener('click', () => $('#confirmDialog').close('cancel'));
+
 function rateOptions(selected) {
   const sel = Number(selected);
   const rates = GST_RATES.includes(sel) ? GST_RATES : [...GST_RATES, sel].sort((a, b) => a - b);
@@ -369,9 +389,13 @@ function readItems() {
 }
 
 function recalc() {
-  const lineMode = state.taxMode === 'line';
+  const exportMode = $('#invExport').checked;
+  const lineMode = state.taxMode === 'line' && !exportMode;
+  document.body.classList.toggle('mode-export', exportMode);
   document.body.classList.toggle('mode-line', lineMode);
-  document.body.classList.toggle('mode-invoice', !lineMode);
+  document.body.classList.toggle('mode-invoice', !lineMode && !exportMode);
+  // GST fields are irrelevant on an export / international invoice.
+  $('#invIgst').closest('label').hidden = exportMode;
 
   let subtotal = 0;
   let taxTotal = 0;
@@ -394,12 +418,12 @@ function recalc() {
   });
 
   subtotal = round2(subtotal);
-  if (!lineMode) {
+  if (!lineMode && !exportMode) {
     const rate = Number($('#invTaxRate').value) || 0;
     taxTotal = round2((subtotal * rate) / 100);
     if (rate > 0) byRate.set(rate, taxTotal);
   }
-  taxTotal = round2(taxTotal);
+  taxTotal = exportMode ? 0 : round2(taxTotal);
 
   const igst = $('#invIgst').checked;
   let taxHtml = '';
@@ -412,7 +436,7 @@ function recalc() {
                  `<div class="row"><span>SGST @ ${rate / 2}%</span><b>${fmt(s)}</b></div>`;
     }
   }
-  if (!taxHtml) taxHtml = '<div class="row"><span>Tax</span><b>0.00</b></div>';
+  if (!taxHtml && !exportMode) taxHtml = '<div class="row"><span>Tax</span><b>0.00</b></div>';
 
   const raw = round2(subtotal + taxTotal);
   const grand = state.company.round_off ? Math.round(raw) : raw;
@@ -453,6 +477,7 @@ tbody.addEventListener('input', recalc);
 tbody.addEventListener('change', recalc);
 $('#invTaxRate').addEventListener('change', recalc);
 $('#invIgst').addEventListener('change', recalc);
+$('#invExport').addEventListener('change', recalc);
 $('#btnAddRow').addEventListener('click', () => $('.f-name', addRow()).focus());
 
 // Enter on the last qty field adds a new row; Ctrl+Enter anywhere adds a row.
@@ -470,15 +495,25 @@ function previewNextNumber() {
   return `${c.invoice_prefix || ''}${String(c.next_invoice_no || 1).padStart(4, '0')}`;
 }
 
+/** Show/hide the optional customer-email field and export toggle per Settings. */
+function applyInvoiceFormLayout() {
+  const L = getLayout(state.company);
+  $('#custEmailWrap').hidden = !L.show_customer_email;
+  $('#invExportWrap').hidden = !L.enable_export;
+  if (!L.enable_export) $('#invExport').checked = false;
+}
+
 function resetInvoice() {
   state.editingId = null;
   state.taxMode = state.company.tax_mode;
   $('#invoiceTitle').textContent = 'New Invoice';
   $('#invNo').value = previewNextNumber();
   $('#invDate').value = todayISO();
-  ['#custName', '#custPhone', '#custAddress', '#custGstin', '#invNotes'].forEach((s) => { $(s).value = ''; });
+  ['#custName', '#custPhone', '#custAddress', '#custEmail', '#custGstin', '#invNotes'].forEach((s) => { $(s).value = ''; });
   $('#custGstin').classList.remove('invalid');
   $('#invIgst').checked = false;
+  $('#invExport').checked = false;
+  applyInvoiceFormLayout();
   $('#invTaxRate').innerHTML = rateOptions(state.company.default_tax_rate);
   $('input[name=payStatus][value=paid]').checked = true;
   $('#payMode').value = 'Cash';
@@ -488,8 +523,8 @@ function resetInvoice() {
   tbody.innerHTML = '';
   addRow();
 }
-$('#btnResetInvoice').addEventListener('click', () => {
-  if (state.editingId && !confirm('Discard changes to this invoice?')) return;
+$('#btnResetInvoice').addEventListener('click', async () => {
+  if (state.editingId && !await confirmDialog('Discard changes to this invoice?', { okText: 'Discard', danger: true })) return;
   resetInvoice();
 });
 
@@ -505,9 +540,15 @@ async function editInvoice(id) {
     $('#custName').value = inv.customer_name;
     $('#custPhone').value = inv.customer_phone;
     $('#custAddress').value = inv.customer_address;
+    $('#custEmail').value = inv.customer_email || '';
     $('#custGstin').value = inv.customer_gstin;
     $('#invNotes').value = inv.notes;
     $('#invIgst').checked = !!inv.igst;
+    applyInvoiceFormLayout();
+    $('#invExport').checked = !!inv.export_invoice;
+    // An invoice saved before a toggle was turned off should still reveal its stored values.
+    if (inv.customer_email) $('#custEmailWrap').hidden = false;
+    if (inv.export_invoice) $('#invExportWrap').hidden = false;
     $('#invTaxRate').innerHTML = rateOptions(inv.tax_mode === 'invoice' ? inv.tax_rate : state.company.default_tax_rate);
     tbody.innerHTML = '';
     inv.items.forEach((it) => addRow(it));
@@ -549,8 +590,10 @@ async function saveInvoice(andPrint) {
     customer_name: $('#custName').value.trim(),
     customer_phone: $('#custPhone').value.trim(),
     customer_address: $('#custAddress').value.trim(),
+    customer_email: $('#custEmail').value.trim(),
     customer_gstin: gstin,
     igst: $('#invIgst').checked,
+    export_invoice: $('#invExport').checked ? 1 : 0,
     tax_mode: state.taxMode,
     tax_rate: Number($('#invTaxRate').value) || 0,
     notes: $('#invNotes').value.trim(),
@@ -637,7 +680,7 @@ $('#productBody').addEventListener('click', async (e) => {
   if (btn.dataset.pact === 'edit') openProductDialog({ mode: 'edit', product: p });
   if (btn.dataset.pact === 'delete') {
     const used = p.times_sold ? `\n\nIt is used in ${p.times_sold} invoice line(s). Those invoices will NOT change.` : '';
-    if (!confirm(`Delete product "${p.name}"?${used}`)) return;
+    if (!await confirmDialog(`Delete product "${p.name}"?${used}`, { okText: 'Delete', danger: true })) return;
     try {
       await api.deleteProduct(p.id);
       await loadProducts();
@@ -905,8 +948,14 @@ async function loadList() {
     });
     const body = $('#listBody');
     body.innerHTML = rows.length
-      ? rows.map((r) => `
+      ? rows.map((r) => {
+        const named = (r.customer_name || '').trim();
+        const key = named ? `${named}\u0000${(r.customer_phone || '').trim()}` : '';
+        return `
         <tr>
+          <td class="c-sel">${named
+            ? `<input type="checkbox" class="sel-inv" data-id="${r.id}" data-key="${esc(key)}" data-cust="${esc(named)}" data-bal="${r.balance}" title="Select for a customer statement" />`
+            : '<span class="sel-na" title="Walk-in: no statement">—</span>'}</td>
           <td><b>${esc(r.invoice_no)}</b></td>
           <td>${fmtDate(r.invoice_date)}</td>
           <td>${esc(r.customer_name) || '<span style="color:#999">Walk-in</span>'}</td>
@@ -922,8 +971,10 @@ async function loadList() {
             <button class="btn small ghost" data-act="edit" data-id="${r.id}">Edit</button>
             <button class="btn small ghost danger" data-act="delete" data-id="${r.id}" data-no="${esc(r.invoice_no)}">Delete</button>
           </td>
-        </tr>`).join('')
-      : '<tr><td colspan="10" class="empty">No invoices found.</td></tr>';
+        </tr>`;
+      }).join('')
+      : '<tr><td colspan="11" class="empty">No invoices found.</td></tr>';
+    applyStatementSelection();
 
     const sum = (k) => rows.reduce((s, r) => s + r[k], 0);
     $('#listCount').textContent = rows.length;
@@ -948,13 +999,76 @@ $('#listBody').addEventListener('click', async (e) => {
     if (btn.dataset.act === 'print') await api.previewInvoice(id);
     if (btn.dataset.act === 'edit') await editInvoice(id);
     if (btn.dataset.act === 'delete') {
-      if (!confirm(`Delete invoice ${btn.dataset.no}? This cannot be undone.`)) return;
+      if (!await confirmDialog(`Delete invoice ${btn.dataset.no}? This cannot be undone.`, { okText: 'Delete', danger: true })) return;
       await api.deleteInvoice(id);
       if (state.editingId === id) resetInvoice();
       toast('Invoice deleted.');
       loadList();
     }
   } catch (err) { toast(err.message, true); }
+});
+
+// ---------------------------------------------------------------- customer statement selection
+// Select several invoices of ONE customer, then make a single combined statement PDF.
+const stmtSelected = new Map(); // id -> { key, cust, bal }
+let stmtKey = null;             // locked to the first selected customer (name + phone)
+
+function updateStmtBar() {
+  const bar = $('#stmtBar');
+  const n = stmtSelected.size;
+  if (!n) { bar.hidden = true; stmtKey = null; return; }
+  let due = 0;
+  let cust = '';
+  for (const v of stmtSelected.values()) { due += Number(v.bal) || 0; cust = v.cust; }
+  $('#stmtCount').textContent = n;
+  $('#stmtCust').textContent = cust ? `· ${cust}` : '';
+  $('#stmtDue').textContent = fmt(due);
+  bar.hidden = false;
+}
+
+// Re-apply selection + same-customer locking after the list is (re)rendered.
+function applyStatementSelection() {
+  document.querySelectorAll('#listBody .sel-inv').forEach((cb) => {
+    const id = Number(cb.dataset.id);
+    cb.checked = stmtSelected.has(id);
+    const mismatch = stmtKey && cb.dataset.key !== stmtKey && !cb.checked;
+    cb.disabled = !!mismatch;
+    cb.closest('td').classList.toggle('sel-locked', !!mismatch);
+  });
+  updateStmtBar();
+}
+
+function clearStatementSelection() {
+  stmtSelected.clear();
+  stmtKey = null;
+  applyStatementSelection();
+}
+
+$('#listBody').addEventListener('change', (e) => {
+  const cb = e.target.closest('.sel-inv');
+  if (!cb) return;
+  const id = Number(cb.dataset.id);
+  if (cb.checked) {
+    if (!stmtKey) stmtKey = cb.dataset.key;
+    if (cb.dataset.key !== stmtKey) {
+      cb.checked = false;
+      toast('A statement can only combine invoices of the same customer. Clear the selection to pick another customer.', true);
+      return;
+    }
+    stmtSelected.set(id, { key: cb.dataset.key, cust: cb.dataset.cust, bal: Number(cb.dataset.bal) || 0 });
+  } else {
+    stmtSelected.delete(id);
+  }
+  applyStatementSelection();
+});
+
+$('#btnStmtClear').addEventListener('click', clearStatementSelection);
+$('#btnStatement').addEventListener('click', async () => {
+  const ids = [...stmtSelected.keys()];
+  if (!ids.length) return;
+  try {
+    await api.previewStatement(ids);
+  } catch (e) { toast(e.message, true); }
 });
 
 // ---------------------------------------------------------------- payment dialog
@@ -1016,7 +1130,8 @@ $('#pdForm').addEventListener('submit', async (e) => {
 
 $('#pdRows').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-pay-del]');
-  if (!btn || !confirm('Remove this payment?')) return;
+  if (!btn) return;
+  if (!await confirmDialog('Remove this payment?', { okText: 'Remove', danger: true })) return;
   try {
     renderPayDialog(await api.deletePayment(Number(btn.dataset.payDel)));
     dlgChanged = true;
@@ -1031,6 +1146,7 @@ let booted = false;
 let pinBuf = '';
 let lockBusy = false;
 let blockTimer = null;
+let recoveryAvailable = false; // whether an owner master/recovery PIN is configured
 
 const isLocked = () => document.body.classList.contains('is-locked');
 
@@ -1070,8 +1186,56 @@ function showLock(info = {}) {
     : 'Enter your 4-digit PIN to unlock';
   if (info.blockedFor) startBlock(info.blockedFor);
   else setKeypadEnabled(true);
+  if (typeof info.hasRecovery === 'boolean') recoveryAvailable = info.hasRecovery;
+  closeRecovery();
+  $('#btnRecovery').hidden = !recoveryAvailable;
   $('#lockCard').focus();
 }
+
+// Recovery (owner master PIN) entry: for when a shop forgets its own PIN.
+function openRecovery() {
+  $('#keypad').hidden = true;
+  $('#pinDots').hidden = true;
+  $('#lockMsg').hidden = true;
+  $('#btnRecovery').hidden = true;
+  $('#lockHelp').hidden = true;
+  $('#recoveryBox').hidden = false;
+  $('#recoveryMsg').textContent = ' ';
+  $('#recoveryInput').value = '';
+  $('#recoveryInput').focus();
+}
+function closeRecovery() {
+  $('#keypad').hidden = false;
+  $('#pinDots').hidden = false;
+  $('#lockMsg').hidden = false;
+  $('#lockHelp').hidden = false;
+  $('#recoveryBox').hidden = true;
+  $('#btnRecovery').hidden = !recoveryAvailable;
+}
+async function submitRecovery() {
+  if (lockBusy) return;
+  const code = $('#recoveryInput').value.trim();
+  if (!/^\d{4,12}$/.test(code)) { $('#recoveryMsg').textContent = 'Enter the 4-12 digit recovery PIN.'; return; }
+  lockBusy = true;
+  try {
+    const res = await api.unlock(code);
+    if (res.ok) { closeRecovery(); hideLock(); if (!booted) await boot(); return; }
+    $('#recoveryInput').value = '';
+    if (res.blockedFor) { closeRecovery(); startBlock(res.blockedFor); }
+    else $('#recoveryMsg').textContent = `Wrong recovery PIN. ${res.attemptsLeft} attempt${res.attemptsLeft === 1 ? '' : 's'} left.`;
+  } catch (e) {
+    $('#recoveryMsg').textContent = e.message;
+  } finally {
+    lockBusy = false;
+  }
+}
+$('#btnRecovery').addEventListener('click', openRecovery);
+$('#btnRecoveryCancel').addEventListener('click', closeRecovery);
+$('#btnRecoveryGo').addEventListener('click', submitRecovery);
+$('#recoveryInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); submitRecovery(); }
+  e.stopPropagation(); // don't let the global lock-screen key handler grab it
+});
 
 function hideLock() {
   document.body.classList.remove('is-locked');
@@ -1120,6 +1284,7 @@ $('#keypad').addEventListener('click', (e) => {
 // While locked, the keyboard only drives the PIN pad (nothing reaches the app behind it).
 document.addEventListener('keydown', (e) => {
   if (!isLocked()) return;
+  if (e.target === $('#recoveryInput')) return; // recovery field handles its own typing
   if (/^F\d+$/.test(e.key)) return; // let F1 (help) through
   if (/^\d$/.test(e.key)) pressKey(e.key);
   else if (e.key === 'Backspace') pressKey('back');
@@ -1171,9 +1336,9 @@ $('#btnRestore').addEventListener('click', async () => {
     if (!info) return;
     const what = `Backup of "${info.company || 'no company name'}" from ${fmtWhen(info.created_at)}` +
       `${info.source ? ` (${info.source})` : ''}\nContains: ${countText(info.counts)}.`;
-    if (!confirm(`${what}\n\nRestore this backup?`)) return;
-    if (!confirm('Are you sure? ALL invoices, products, payments and company settings currently on this device ' +
-      'will be REPLACED by the backup. This cannot be undone.')) return;
+    if (!await confirmDialog(`${what}\n\nRestore this backup?`, { okText: 'Continue' })) return;
+    if (!await confirmDialog('Are you sure? ALL invoices, products, payments and company settings currently on this device ' +
+      'will be REPLACED by the backup. This cannot be undone.', { okText: 'Replace & Restore', danger: true })) return;
     const res = await api.restoreBackup();
     toast(`Backup restored: ${countText(res.counts)}.`);
     setTimeout(() => location.reload(), 900);
@@ -1212,7 +1377,7 @@ $('#btnSetPin').addEventListener('click', async () => {
 
 $('#btnRemovePin').addEventListener('click', async () => {
   if (!$('#curPin').value) { toast('Enter your current PIN to remove it.', true); $('#curPin').focus(); return; }
-  if (!confirm('Remove the PIN?\n\nAnyone using this computer will be able to open the app and see your invoices.')) return;
+  if (!await confirmDialog('Remove the PIN?\n\nAnyone using this computer will be able to open the app and see your invoices.', { okText: 'Remove PIN', danger: true })) return;
   try {
     await api.removePin({ current: $('#curPin').value });
     state.company = await api.getCompany();
@@ -1243,6 +1408,7 @@ async function boot() {
 (async function start() {
   try {
     const st = await api.lockStatus();
+    recoveryAvailable = !!st.hasRecovery; // fixed at build/config time; cache for later locks
     if (st.locked) showLock(st);
     else { hideLock(); await boot(); }
   } catch (e) {

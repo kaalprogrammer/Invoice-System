@@ -1,6 +1,6 @@
 /* Android layout for the main screen. Loaded after styles.css (the desktop styles). */
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
-.m-topbar, .m-backdrop { display: none; }
+.m-topbar, .m-backdrop, .m-tabbar { display: none; }
 .m-help { display: flex; flex-direction: column; padding: 10px 8px; gap: 2px; border-top: 1px solid rgba(255,255,255,.08); }
 .m-navlink {
   text-align: left; background: none; border: 0; color: inherit; padding: 10px 12px; border-radius: 6px; cursor: pointer; font: inherit;
@@ -25,6 +25,7 @@ body.has-overlay .prod-menu { display: none; }
     --bg: #f1f4f9; --radius: 14px; --border: #e3e8f0;
     --shadow: 0 1px 2px rgba(16,24,40,.05), 0 2px 8px rgba(16,24,40,.05);
     --bar-h: 76px;
+    --tabbar-h: 58px;
   }
   body { flex-direction: column; font-size: 15px; padding-bottom: env(safe-area-inset-bottom); }
   body.is-locked > .m-topbar { visibility: hidden; }
@@ -66,9 +67,9 @@ body.has-overlay .prod-menu { display: none; }
   .lock-btn { margin: 8px 16px; padding: 12px; border-radius: 12px; }
 
   /* ---------------------------------------------------------------- page */
-  main { flex: 1; min-height: 0; padding: 14px 12px 24px; scroll-behavior: smooth; }
+  main { flex: 1; min-height: 0; padding: 14px 12px calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 20px); scroll-behavior: smooth; }
   .view.active { animation: m-view-in .22s ease; }
-  body[data-view="invoice"] main, body[data-view="company"] main { padding-bottom: calc(var(--bar-h) + 16px); }
+  body[data-view="invoice"] main, body[data-view="company"] main { padding-bottom: calc(var(--tabbar-h) + var(--bar-h) + env(safe-area-inset-bottom) + 16px); }
   body.m-typing main { padding-bottom: 24px; }
   .view-head { flex-wrap: wrap; margin-bottom: 12px; }
   .view-head h1 { display: none; }
@@ -85,18 +86,44 @@ body.has-overlay .prod-menu { display: none; }
   .span-2, .span-3, .settings-wrap .span-3 { grid-column: 1 / -1; }
   label.check { grid-column: 1 / -1; padding-bottom: 0; }
 
-  .toast { left: 16px; right: 16px; bottom: calc(var(--bar-h) + 14px + env(safe-area-inset-bottom)); max-width: none;
+  .toast { left: 16px; right: 16px; bottom: calc(var(--tabbar-h) + var(--bar-h) + 14px + env(safe-area-inset-bottom)); max-width: none;
     border-radius: 12px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(16,24,40,.25); }
+  body[data-view="home"] .toast, body[data-view="list"] .toast, body[data-view="products"] .toast {
+    bottom: calc(var(--tabbar-h) + 14px + env(safe-area-inset-bottom));
+  }
 
-  /* ---------------------------------------------------------------- bottom action bar */
+  /* ---------------------------------------------------------------- bottom tab bar (main screens) */
+  .m-tabbar {
+    display: flex; flex-direction: row; gap: 0; position: fixed; left: 0; right: 0; bottom: 0; z-index: 26;
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); padding: 0 0 env(safe-area-inset-bottom);
+    background: rgba(255,255,255,.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--border); box-shadow: 0 -4px 18px rgba(16,24,40,.08);
+    transition: transform .2s ease;
+  }
+  body.is-locked .m-tabbar, body.has-overlay .m-tabbar { display: none; }
+  body.m-typing .m-tabbar, body.nav-open .m-tabbar { transform: translateY(100%); }
+  .m-tab {
+    flex: 1 1 0; min-width: 0; border: 0; background: none; cursor: pointer; font: inherit;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    color: #6b7686; padding: 6px 2px; transition: color .15s, transform .1s;
+  }
+  .m-tab:active { transform: scale(.92); }
+  .m-tab-ic { font-size: 21px; line-height: 1; filter: grayscale(.4); opacity: .7; transition: filter .15s, opacity .15s; }
+  .m-tab-lb { font-size: 11px; font-weight: 600; letter-spacing: .1px; white-space: nowrap; }
+  .m-tab.active { color: #1f5fbf; }
+  .m-tab.active .m-tab-ic { filter: none; opacity: 1; transform: translateY(-1px); }
+
+  /* ---------------------------------------------------------------- bottom action bar (sits above the tab bar) */
   .m-actionbar {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: flex; flex-wrap: nowrap; gap: 8px;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)); z-index: 25;
+    display: flex; flex-wrap: nowrap; gap: 8px; padding: 10px 12px;
     background: rgba(255,255,255,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
     box-shadow: 0 -4px 18px rgba(16,24,40,.08); border-top: 1px solid var(--border);
     transition: transform .2s ease;
   }
-  body.m-typing .m-actionbar, body.nav-open .m-actionbar { transform: translateY(110%); }
+  body.m-typing .m-actionbar, body.nav-open .m-actionbar {
+    transform: translateY(calc(100% + var(--tabbar-h) + env(safe-area-inset-bottom)));
+  }
   .m-actionbar .btn {
     flex: 1 1 0; min-width: 0; height: 50px; padding: 0 10px; border-radius: 14px; font-weight: 600;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -166,10 +193,18 @@ body.has-overlay .prod-menu { display: none; }
   table.list tfoot td { display: block; border: 0; padding: 0; text-align: left !important; }
   table.list tfoot td:first-child, table.list tfoot td:empty { grid-column: 1 / -1; }
   table.list tfoot td:empty { display: none; }
-  #view-list tbody td:nth-child(5)::before, #listTax::before { content: 'Tax ₹ '; }
-  #view-list tbody td:nth-child(6)::before, #listTotal::before { content: 'Total ₹ '; }
-  #view-list tbody td:nth-child(7)::before, #listPaid::before { content: 'Paid ₹ '; }
-  #view-list tbody td:nth-child(8)::before, #listBal::before { content: 'Balance ₹ '; }
+  #view-list tbody td:nth-child(6)::before, #listTax::before { content: 'Tax ₹ '; }
+  #view-list tbody td:nth-child(7)::before, #listTotal::before { content: 'Total ₹ '; }
+  #view-list tbody td:nth-child(8)::before, #listPaid::before { content: 'Paid ₹ '; }
+  #view-list tbody td:nth-child(9)::before, #listBal::before { content: 'Balance ₹ '; }
+  .stmt-bar { position: sticky; top: 6px; z-index: 5; }
+  .stmt-actions { flex: 1; }
+  .stmt-actions .btn { flex: 1; }
+  /* checkbox to pick invoices for a statement: full-width row at the top of each card */
+  #view-list tbody td.c-sel { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+  #view-list tbody td.c-sel .sel-inv { width: 22px; height: 22px; -webkit-appearance: checkbox; appearance: checkbox; }
+  #view-list tbody td.c-sel:has(.sel-inv)::after { content: 'Select for statement'; color: var(--muted); font-size: 13px; }
+  #view-list tbody td.c-sel:has(.sel-na) { display: none; }
   #view-products tbody td:nth-child(3)::before { content: 'Price ₹ '; }
   #view-products tbody td:nth-child(4)::before { content: 'Used in invoices: '; }
   table.list td::before { color: var(--muted); font-size: 12px; font-weight: 400; }

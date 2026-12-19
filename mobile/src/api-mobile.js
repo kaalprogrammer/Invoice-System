@@ -14,6 +14,7 @@ import { openDriver } from './sqlite-driver';
 const { createStore } = require('../../src/core/db-core');
 const { createSecurity } = require('../../src/core/security-core');
 const developer = require('../../src/config/developer.json');
+const recovery = require('../../src/config/recovery.json');
 
 const APP_VERSION = process.env.APP_VERSION;
 const InvoicePrint = registerPlugin('InvoicePrint');
@@ -28,6 +29,10 @@ const pinCrypto = {
     const bits = await crypto.subtle.deriveBits(
       { name: 'PBKDF2', hash: 'SHA-256', salt: fromHex(saltHex), iterations: 150000 }, key, 256);
     return hex(bits);
+  },
+  // Master/recovery code: same PBKDF2 as hashPin, so the one recovery.json works on both apps.
+  hashMaster(code, saltHex) {
+    return this.hashPin(code, saltHex);
   },
   randomSalt: () => hex(crypto.getRandomValues(new Uint8Array(16))),
   equalHex(a, b) {
@@ -56,9 +61,12 @@ const ready = (async () => {
   const driver = await openDriver();
   store = createStore(driver);
   await store.init();
+  // Test-only hook for load testing; removed from normal builds (TEST_HOOKS unset -> dead code).
+  if (process.env.TEST_HOOKS === '1') window.__test = { store, driver, serial };
   security = createSecurity({
     db: store,
     crypto: pinCrypto,
+    recovery,
     onLockChanged(locked, reason) {
       if (locked) closeOverlay({ keep: ['tutorial', 'developer'] });
       lockListeners.forEach((cb) => { try { cb({ locked, reason }); } catch (e) { console.error(e); } });
@@ -237,6 +245,10 @@ const api = {
   listInvoices: (filters) => call('invoice:list', () => store.listInvoices(filters)),
   deleteInvoice: (id) => call('invoice:delete', () => store.deleteInvoice(Number(id))),
   previewInvoice: (id) => call('invoice:preview', () => openOverlay('print', { id: String(Number(id)) })),
+  previewStatement: (ids) => call('invoice:statement', () => openOverlay('print', {
+    statement: '1',
+    ids: (Array.isArray(ids) ? ids : []).map((n) => Number(n)).filter((n) => n > 0).join(','),
+  })),
   listProducts: () => call('product:list', () => store.listProducts()),
   saveProduct: (data) => call('product:save', () => store.saveProduct(data)),
   deleteProduct: (id) => call('product:delete', () => store.deleteProduct(id)),

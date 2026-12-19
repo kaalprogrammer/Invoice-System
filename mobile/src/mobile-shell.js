@@ -27,6 +27,35 @@
   backdrop.addEventListener('click', () => toggleNav(false));
   $('#mLockBtn').addEventListener('click', () => $('#btnLock').click());
 
+  // ---------------------------------------------------------------- bottom tab bar (phones + tablets)
+  // The four main screens get a thumb-friendly bar at the bottom; each tab just drives the matching
+  // sidebar button so all the existing view logic (loading, title, active state) keeps working.
+  const TABS = [
+    { view: 'home', label: 'Home', icon: '🏠' },
+    { view: 'invoice', label: 'New', icon: '➕' },
+    { view: 'list', label: 'Invoices', icon: '📄' },
+    { view: 'products', label: 'Products', icon: '📦' },
+  ];
+  const tabbar = document.createElement('nav');
+  tabbar.className = 'm-tabbar';
+  tabbar.setAttribute('aria-label', 'Main');
+  tabbar.innerHTML = TABS.map((t) => `
+    <button type="button" class="m-tab" data-view="${t.view}">
+      <span class="m-tab-ic" aria-hidden="true">${t.icon}</span>
+      <span class="m-tab-lb">${t.label}</span>
+    </button>`).join('');
+  body.appendChild(tabbar);
+  tabbar.addEventListener('click', (e) => {
+    const b = e.target.closest('.m-tab');
+    if (!b) return;
+    const target = $(`aside.sidebar .nav-btn[data-view="${b.dataset.view}"]`);
+    if (target) target.click();
+  });
+  const syncTabs = (view) => {
+    tabbar.querySelectorAll('.m-tab').forEach((t) => t.classList.toggle('active', t.dataset.view === view));
+  };
+  syncTabs('home');
+
   // ---------------------------------------------------------------- menu: Help entries
   const nav = $('aside.sidebar nav');
 
@@ -51,6 +80,7 @@
     const editing = view === 'invoice' && /edit/i.test(($('#invoiceTitle') || {}).textContent || '');
     $('#mTitle').textContent = editing ? $('#invoiceTitle').textContent : (TITLES[view] || '');
     body.dataset.view = view;
+    syncTabs(view);
   };
   nav.addEventListener('click', (e) => {
     if (e.target.closest('.nav-btn')) setTimeout(() => { syncTitle(); toggleNav(false); }, 0);
