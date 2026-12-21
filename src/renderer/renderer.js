@@ -503,6 +503,33 @@ function applyInvoiceFormLayout() {
   if (!L.enable_export) $('#invExport').checked = false;
 }
 
+// ---- Prev / Next navigation between invoices while editing one ----
+let invNavIds = []; // ids in the same order as the Invoices list (newest first)
+
+function updateInvoiceNav() {
+  const nav = $('#invNav');
+  const idx = state.editingId ? invNavIds.indexOf(state.editingId) : -1;
+  if (!state.editingId || idx < 0 || invNavIds.length <= 1) { nav.hidden = true; return; }
+  nav.hidden = false;
+  $('#btnPrevInvoice').disabled = idx <= 0;
+  $('#btnNextInvoice').disabled = idx >= invNavIds.length - 1;
+}
+
+async function refreshInvoiceNav() {
+  try { invNavIds = (await api.listInvoices()).map((r) => Number(r.id)); }
+  catch { invNavIds = []; }
+  updateInvoiceNav();
+}
+
+async function navInvoice(delta) {
+  const idx = invNavIds.indexOf(state.editingId);
+  const next = invNavIds[idx + delta];
+  if (idx < 0 || next == null) return;
+  await editInvoice(next);
+}
+$('#btnPrevInvoice').addEventListener('click', () => navInvoice(-1));
+$('#btnNextInvoice').addEventListener('click', () => navInvoice(1));
+
 function resetInvoice() {
   state.editingId = null;
   state.taxMode = state.company.tax_mode;
@@ -522,6 +549,7 @@ function resetInvoice() {
   $('#payEdit').hidden = true;
   tbody.innerHTML = '';
   addRow();
+  updateInvoiceNav();
 }
 $('#btnResetInvoice').addEventListener('click', async () => {
   if (state.editingId && !await confirmDialog('Discard changes to this invoice?', { okText: 'Discard', danger: true })) return;
@@ -557,6 +585,9 @@ async function editInvoice(id) {
     $('#payEditInfo').innerHTML =
       `<p>${statusPill(inv.status)} &nbsp; Paid <b>₹ ${fmt(inv.amount_paid)}</b> · Balance <b>₹ ${fmt(inv.balance)}</b></p>`;
     showView('invoice');
+    // Populate / refresh the Prev-Next list only if we don't already know this invoice's place.
+    if (invNavIds.indexOf(inv.id) < 0) await refreshInvoiceNav();
+    else updateInvoiceNav();
   } catch (e) { toast(e.message, true); }
 }
 
@@ -946,6 +977,8 @@ async function loadList() {
       from: $('#fFrom').value,
       to: $('#fTo').value,
     });
+    // Prev/Next while editing walks this same (possibly filtered) list, in the same order.
+    invNavIds = rows.map((r) => Number(r.id));
     const body = $('#listBody');
     body.innerHTML = rows.length
       ? rows.map((r) => {

@@ -185,7 +185,7 @@ function renderA4(c, inv, qrSrc) {
   const custLines = [
     inv.customer_address,
     inv.customer_phone && `Mobile: ${inv.customer_phone}`,
-    L.show_customer_email && inv.customer_email && `Email: ${inv.customer_email}`,
+    inv.customer_email && `Email: ${inv.customer_email}`,
     !exportInv && inv.customer_gstin && `GSTIN: ${inv.customer_gstin}`,
   ].filter(Boolean);
 
@@ -314,7 +314,7 @@ function renderThermal(c, inv, qrSrc) {
     <div class="t-row"><span>No: ${esc(inv.invoice_no)}</span><span>${fmtDate(inv.invoice_date)}</span></div>
     ${inv.customer_name ? `<div>Customer: ${esc(inv.customer_name)}</div>` : ''}
     ${inv.customer_phone ? `<div>Mobile: ${esc(inv.customer_phone)}</div>` : ''}
-    ${L.show_customer_email && inv.customer_email ? `<div>Email: ${esc(inv.customer_email)}</div>` : ''}
+    ${inv.customer_email ? `<div>Email: ${esc(inv.customer_email)}</div>` : ''}
     ${!exportInv && inv.customer_gstin ? `<div>GSTIN: ${esc(inv.customer_gstin)}</div>` : ''}
     <div class="t-sep"></div>
     ${items}

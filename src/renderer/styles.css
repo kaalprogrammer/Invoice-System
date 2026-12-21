@@ -54,6 +54,10 @@ main { flex: 1; overflow: auto; padding: 20px 24px; }
 .view.active { display: block; }
 .view-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 12px; }
 .view-head h1 { margin: 0; font-size: 20px; }
+.head-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.inv-nav { display: flex; gap: 6px; }
+.inv-nav[hidden] { display: none; }
+.inv-nav .btn:disabled { opacity: .45; cursor: default; }
 .actions { display: flex; gap: 8px; }
 .card {
   background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);

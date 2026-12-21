@@ -120,7 +120,13 @@
     <!-- ================= NEW / EDIT INVOICE ================= -->
     <section id="view-invoice" class="view">
       <header class="view-head">
-        <h1 id="invoiceTitle">New Invoice</h1>
+        <div class="head-left">
+          <h1 id="invoiceTitle">New Invoice</h1>
+          <div class="inv-nav" id="invNav" hidden>
+            <button class="btn ghost small" id="btnPrevInvoice" title="Previous invoice">‹ Prev</button>
+            <button class="btn ghost small" id="btnNextInvoice" title="Next invoice">Next ›</button>
+          </div>
+        </div>
         <div class="actions">
           <button class="btn ghost" id="btnResetInvoice">Clear</button>
           <button class="btn" id="btnSaveInvoice">Save</button>

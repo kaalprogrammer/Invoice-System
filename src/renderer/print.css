@@ -31,7 +31,7 @@ body {
   display: flex; align-items: center; justify-content: center;
   pointer-events: none; opacity: 0.06;
 }
-.a4 > .watermark img { width: 65%; max-width: 420px; object-fit: contain; }
+.a4 > .watermark img { width: 62%; max-width: 500px; object-fit: contain; }
 .a4 > *:not(.watermark) { position: relative; z-index: 1; }
 .inv-head { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 2px solid var(--accent, #1f3b6e); }
 .company { display: flex; gap: 14px; align-items: flex-start; }
