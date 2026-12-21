@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, dialog, Menu, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, shell, powerMonitor } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
 const db = require('./db');
 const { createSecurity } = require('./security');
+const { createLicense } = require('./license');
 
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const PRELOAD = path.join(__dirname, '..', 'preload', 'preload.js');
@@ -123,6 +124,21 @@ const security = createSecurity({
   },
 });
 
+// ---------- License (kill switch): see src/core/license-core.js ----------
+const license = createLicense({
+  app,
+  db,
+  onChanged(info) {
+    if (!info.allowed) {
+      // Same as locking: close every window that could show business data.
+      for (const w of BrowserWindow.getAllWindows()) {
+        if (w !== mainWindow && w !== developerWindow && w !== tutorialWindow) w.close();
+      }
+    }
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('license:changed', info);
+  },
+});
+
 function readDeveloper() {
   try {
     return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'developer.json'), 'utf8'));
@@ -135,6 +151,7 @@ function registerIpc() {
   const handle = (channel, fn) =>
     ipcMain.handle(channel, async (_e, ...args) => {
       try {
+        if (!license.isAllowed(channel)) throw new Error('This app is not activated on this device. Please contact the developer.');
         if (!security.isAllowedWhileLocked(channel)) throw new Error('App is locked. Enter your PIN to continue.');
         return { ok: true, data: await fn.apply({ win: BrowserWindow.fromWebContents(_e.sender) }, args) };
       } catch (err) {
@@ -155,6 +172,10 @@ function registerIpc() {
     return shell.openExternal(url);
   });
 
+  handle('app:openDeveloper', () => openDeveloperWindow());
+  handle('license:status', () => license.status());
+  handle('license:check', () => license.check());
+
   handle('lock:status', () => security.status());
   handle('lock:unlock', (pin) => security.unlock(pin));
   handle('lock:lock', () => security.lock('manual'));
@@ -166,6 +187,7 @@ function registerIpc() {
   handle('company:save', async (data) => {
     const saved = await db.saveCompany(data);
     await security.refresh(); // picks up a changed auto-lock interval
+    license.companyChanged(); // sends the new company details to the license server (throttled)
     return saved;
   });
 
@@ -288,6 +310,8 @@ app.whenReady().then(async () => {
   await db.init(dbPath);
   console.log('Database:', dbPath);
   await security.start();
+  await license.start();
+  powerMonitor.on('resume', () => license.resumed()); // timers sleep with the computer
   registerIpc();
 
   Menu.setApplicationMenu(

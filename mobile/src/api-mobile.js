@@ -13,11 +13,14 @@ import { openDriver } from './sqlite-driver';
 
 const { createStore } = require('../../src/core/db-core');
 const { createSecurity } = require('../../src/core/security-core');
+const { createLicense } = require('../../src/core/license-core');
+const licenseConfig = require('../../src/config/license.json');
 const developer = require('../../src/config/developer.json');
 const recovery = require('../../src/config/recovery.json');
 
 const APP_VERSION = process.env.APP_VERSION;
 const InvoicePrint = registerPlugin('InvoicePrint');
+const DeviceInfo = registerPlugin('DeviceInfo');
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 // ---------------------------------------------------------------- PIN hashing (WebCrypto)
@@ -44,10 +47,74 @@ const pinCrypto = {
   },
 };
 
+// ---------------------------------------------------------------- license (kill switch)
+// Shared logic in src/core/license-core.js; these are the Android pieces.
+const LICENSE_FILE = 'license.json';
+const fromB64 = (b) => Uint8Array.from(atob(String(b)), (c) => c.charCodeAt(0));
+let licenseKeyP = null;
+
+async function readLicenseFile() {
+  try {
+    const { data } = await Filesystem.readFile({ path: LICENSE_FILE, directory: Directory.Data, encoding: Encoding.UTF8 });
+    return JSON.parse(data);
+  } catch { return {}; }
+}
+async function writeLicenseFile(obj) {
+  await Filesystem.writeFile({ path: LICENSE_FILE, data: JSON.stringify(obj), directory: Directory.Data, encoding: Encoding.UTF8 });
+}
+
+const licensePlatform = {
+  async deviceInfo() {
+    let d = {};
+    try { d = await DeviceInfo.get(); } catch (e) { /* plugin missing: random ID below */ }
+    let seed = d.androidId;
+    if (!seed) {
+      const saved = await readLicenseFile();
+      seed = saved.installId || hex(crypto.getRandomValues(new Uint8Array(16)));
+      if (!saved.installId) await writeLicenseFile({ ...saved, installId: seed });
+    }
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`invoice-system|android|${seed}`));
+    const maker = String(d.manufacturer || '').replace(/^./, (c) => c.toUpperCase());
+    return {
+      deviceId: hex(digest).slice(0, 32),
+      deviceType: 'APK',
+      platform: d.androidVersion ? `Android ${d.androidVersion}` : 'Android',
+      deviceName: [maker, d.model].filter(Boolean).join(' '),
+      appVersion: APP_VERSION,
+      localIp: '',
+    };
+  },
+  loadCache: async () => (await readLicenseFile()).cache || null,
+  saveCache: async (cache) => writeLicenseFile({ ...(await readLicenseFile()), cache }),
+  async verify(payload, sig) {
+    try {
+      licenseKeyP = licenseKeyP || crypto.subtle.importKey('spki', fromB64(licenseConfig.publicKey),
+        { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+      return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await licenseKeyP, fromB64(sig),
+        new TextEncoder().encode(payload));
+    } catch { return false; }
+  },
+  async post(url, body, timeoutMs) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal,
+      });
+      let json = null;
+      try { json = await res.json(); } catch { /* not JSON */ }
+      if (!res.ok) throw new Error((json && json.error) || `License server error (${res.status}).`);
+      return json;
+    } finally { clearTimeout(t); }
+  },
+};
+
 // ---------------------------------------------------------------- start-up
 let store;
 let security;
+let license;
 const lockListeners = [];
+const licenseListeners = [];
 
 // One operation at a time, like the single desktop connection (keeps transactions clean).
 let queue = Promise.resolve();
@@ -73,11 +140,27 @@ const ready = (async () => {
     },
   });
   await security.start();
+  license = createLicense({
+    config: licenseConfig,
+    ...licensePlatform,
+    getCompany: () => serial(() => store.getCompany()),
+    onChanged(info) {
+      if (!info.allowed) closeOverlay({ keep: ['tutorial', 'developer'] });
+      licenseListeners.forEach((cb) => { try { cb(info); } catch (e) { console.error(e); } });
+    },
+  });
+  await license.start();
 })();
+
+const NOT_LICENSED = 'This app is not activated on this device. Please contact the developer.';
+// For the file pickers, which must open inside the tap (no awaiting first).
+const blocked = (channel) => (license && !license.isAllowed(channel) ? NOT_LICENSED
+  : security && !security.isAllowedWhileLocked(channel) ? 'App is locked.' : '');
 
 // Every API call: wait for the database, refuse data while locked (same rule as desktop).
 function call(channel, fn) {
   return ready.then(() => {
+    if (!license.isAllowed(channel)) throw new Error(NOT_LICENSED);
     if (!security.isAllowedWhileLocked(channel)) throw new Error('App is locked. Enter your PIN to continue.');
     return serial(fn);
   });
@@ -228,11 +311,12 @@ const api = {
   saveCompany: (data) => call('company:save', async () => {
     const res = await store.saveCompany(data);
     await security.refresh();
+    license.companyChanged(); // sends the new company details to the license server (throttled)
     return res;
   }),
   // Must open the file chooser synchronously inside the tap, so no awaiting first.
-  pickLogo: () => (security && !security.isAllowedWhileLocked('company:pickLogo') ? Promise.reject(new Error('App is locked.')) : pickImage('logo')),
-  pickQr: () => (security && !security.isAllowedWhileLocked('company:pickLogo') ? Promise.reject(new Error('App is locked.')) : pickImage('qr')),
+  pickLogo: () => (blocked('company:pickLogo') ? Promise.reject(new Error(blocked('company:pickLogo'))) : pickImage('logo')),
+  pickQr: () => (blocked('company:pickLogo') ? Promise.reject(new Error(blocked('company:pickLogo'))) : pickImage('qr')),
   makeQr: (text) => call('qr:make', () => QRCode.toDataURL(String(text), { margin: 1, width: 360, errorCorrectionLevel: 'M' })),
   openSamplePreview: (draft) => call('preview:open', () => {
     previewDraft = draft;
@@ -278,7 +362,7 @@ const api = {
     return { file: savedTo, counts: data.counts };
   }),
   // Must open the file chooser inside the tap, so no awaiting first.
-  pickBackup: () => (security && !security.isAllowedWhileLocked('backup:pick') ? Promise.reject(new Error('App is locked.')) : pickBackupFile()),
+  pickBackup: () => (blocked('backup:pick') ? Promise.reject(new Error(blocked('backup:pick'))) : pickBackupFile()),
   restoreBackup: () => call('backup:restore', async () => {
     if (!pendingRestore) throw new Error('Choose a backup file first.');
     const data = pendingRestore;
@@ -333,6 +417,14 @@ const api = {
     return null; // nothing to report: the share sheet was the result
   }),
 
+  openDeveloper: () => Promise.resolve(openOverlay('developer')),
+
+  // License (kill switch)
+  licenseStatus: () => call('license:status', () => license.status()),
+  // Not serialised: a slow network must not hold up other calls.
+  licenseCheck: () => ready.then(() => license.check()),
+  onLicenseChanged: (cb) => { licenseListeners.push(cb); },
+
   // App lock
   lockStatus: () => call('lock:status', () => security.status()),
   unlock: (pin) => call('lock:unlock', () => security.unlock(pin)),
@@ -365,7 +457,7 @@ for (const ev of ['pointerdown', 'keydown', 'touchstart', 'scroll', 'wheel']) {
 
 App.addListener('appStateChange', ({ isActive }) => {
   // Timers sleep while the app is in the background: check the idle time on return.
-  if (isActive) ready.then(() => security.checkIdle()).catch(() => {});
+  if (isActive) ready.then(() => { security.checkIdle(); license.resumed(); }).catch(() => {});
 });
 
 App.addListener('backButton', () => {

@@ -1316,7 +1316,7 @@ $('#keypad').addEventListener('click', (e) => {
 
 // While locked, the keyboard only drives the PIN pad (nothing reaches the app behind it).
 document.addEventListener('keydown', (e) => {
-  if (!isLocked()) return;
+  if (!isLocked() || isUnlicensed()) return;
   if (e.target === $('#recoveryInput')) return; // recovery field handles its own typing
   if (/^F\d+$/.test(e.key)) return; // let F1 (help) through
   if (/^\d$/.test(e.key)) pressKey(e.key);
@@ -1438,7 +1438,156 @@ async function boot() {
   }
 }
 
-(async function start() {
+// ---------------------------------------------------------------- license (kill switch)
+// The main process (Android: api-mobile.js) checks the license with the developer's server and
+// refuses data requests while it does not allow use; this screen explains why and how to fix it.
+let appStarted = false;
+let licInfo = { allowed: true };
+let developerP = null;
+
+const isUnlicensed = () => document.body.classList.contains('is-unlicensed');
+const DAY_MS = 86400000;
+
+const LIC_SCREENS = {
+  checking: {
+    title: 'Checking your license…',
+    text: 'Connecting to the license server. The first start needs an internet connection.',
+  },
+  activate: {
+    badge: 'Not activated',
+    title: 'Connect to the internet',
+    text: 'This app has to be activated once with an internet connection. Connect this device to the internet, then tap Check again.',
+  },
+  offline: {
+    badge: 'License check needed',
+    title: 'Connect to the internet',
+    text: 'This app has not been able to reach the license server for more than {days} days. Connect to the internet and tap Check again. Your invoices and data are safe.',
+  },
+  payment: {
+    badge: 'Payment Required',
+    title: 'Your free trial has ended',
+    text: 'The free trial on this device is over, so the app is locked. Please contact the developer to activate it. Your invoices and data are safe and will be back as soon as it is activated.',
+  },
+  pause: {
+    badge: 'Paused',
+    title: 'This app is paused',
+    text: 'The developer has paused this app on this device. Please contact the developer to continue. Your invoices and data are safe.',
+  },
+  block: {
+    badge: 'Blocked',
+    title: 'This copy is blocked',
+    text: 'This copy of Invoice System is not licensed for this device, so it cannot be used. Please contact the developer.',
+  },
+};
+
+const fmtWhenShort = (iso) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+async function renderDeveloperBox() {
+  developerP = developerP || api.appInfo().then((i) => i.developer || {}).catch(() => ({}));
+  const d = await developerP;
+  const website = d.website && !/^https?:\/\//i.test(d.website) ? `https://${d.website}` : d.website;
+  const rows = [
+    ['Phone', d.phone, d.phone && `tel:${String(d.phone).replace(/[^\d+]/g, '')}`],
+    ['Email', d.email, d.email && `mailto:${d.email}`],
+    ['Website', d.website, website],
+  ].filter(([, v]) => v);
+  $('#licDevName').textContent = d.name || '';
+  $('#licDevRows').innerHTML = rows
+    .map(([k, v, href]) => `<div class="row"><span class="k">${k}</span><a data-href="${esc(href)}">${esc(v)}</a></div>`)
+    .join('');
+  $('#licDev').hidden = !d.name && !rows.length;
+}
+
+function renderTrialBanner() {
+  const b = $('#trialBanner');
+  const show = licInfo.allowed && licInfo.status === 'Free Tier' && licInfo.msLeft != null;
+  b.hidden = !show;
+  if (!show) return;
+  const hours = Math.max(1, Math.ceil(licInfo.msLeft / 3600000));
+  const days = Math.ceil(licInfo.msLeft / DAY_MS);
+  $('#trialText').textContent = hours < 24
+    ? `Free trial: ends in ${hours} hour${hours === 1 ? '' : 's'}.`
+    : `Free trial: ${days} day${days === 1 ? '' : 's'} left.`;
+  b.classList.toggle('ending', hours < 24);
+}
+
+function renderLicense(info) {
+  licInfo = info || { allowed: true };
+  const wasBlocked = isUnlicensed();
+  document.body.classList.toggle('is-unlicensed', !licInfo.allowed);
+  renderTrialBanner();
+  if (licInfo.allowed) return;
+
+  if (!wasBlocked) {
+    $$('dialog[open]').forEach((d) => d.close());
+    closeMenu();
+  }
+  const reason = LIC_SCREENS[licInfo.reason] ? licInfo.reason : 'block';
+  const scr = LIC_SCREENS[reason];
+  const badge = $('#licBadge');
+  badge.hidden = !scr.badge;
+  badge.textContent = scr.badge || '';
+  badge.className = `lic-badge ${reason}`;
+  $('#licTitle').textContent = scr.title;
+  $('#licText').textContent = scr.text.replace('{days}', licInfo.offlineDays || 7);
+  if (reason === 'checking') $('#licDev').hidden = true;
+  else renderDeveloperBox();
+  $('#licMsg').textContent = reason !== 'checking' && licInfo.error ? licInfo.error : '';
+  const btn = $('#btnLicCheck');
+  btn.disabled = !!licInfo.checking;
+  btn.textContent = licInfo.checking ? 'Checking…' : 'Check again';
+  const meta = [];
+  if (licInfo.deviceCode) meta.push(`Device ID: <code>${esc(licInfo.deviceCode)}</code>`);
+  if (licInfo.lastCheck) meta.push(`Last checked: ${esc(fmtWhenShort(licInfo.lastCheck))}`);
+  $('#licMeta').innerHTML = meta.join(' · ');
+  if (!wasBlocked) $('#licenseCard').focus();
+}
+
+$('#btnLicCheck').addEventListener('click', async () => {
+  const btn = $('#btnLicCheck');
+  btn.disabled = true;
+  btn.textContent = 'Checking…';
+  try {
+    const info = await api.licenseCheck();
+    onLicense(info);
+    if (info.allowed) toast(info.status === 'Free Tier' ? 'Free trial is active.' : 'License active. Welcome back!');
+  } catch (e) {
+    $('#licMsg').textContent = e.message;
+  } finally {
+    if (isUnlicensed()) { btn.disabled = false; btn.textContent = 'Check again'; }
+  }
+});
+$('#licDevRows').addEventListener('click', (e) => {
+  const a = e.target.closest('a[data-href]');
+  if (a) api.openExternal(a.dataset.href).catch(() => {});
+});
+$('#btnTrialContact').addEventListener('click', () => api.openDeveloper().catch(() => {}));
+
+// While the license screen is up, the keyboard only reaches it.
+document.addEventListener('keydown', (e) => {
+  if (!isUnlicensed()) return;
+  if (/^F\d+$/.test(e.key)) return;
+  if (e.target.closest && e.target.closest('#licenseCard') && ['Tab', 'Enter', ' '].includes(e.key)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}, true);
+
+function onLicense(info) {
+  const wasBlocked = isUnlicensed();
+  renderLicense(info);
+  if (!licInfo.allowed) return;
+  if (!appStarted) startApp();
+  else if (wasBlocked && booted && !isLocked() && $('#view-home').classList.contains('active')) refreshHome();
+}
+api.onLicenseChanged(onLicense);
+
+// ---------------------------------------------------------------- start
+async function startApp() {
+  if (appStarted) return;
+  appStarted = true;
   try {
     const st = await api.lockStatus();
     recoveryAvailable = !!st.hasRecovery; // fixed at build/config time; cache for later locks
@@ -1448,4 +1597,11 @@ async function boot() {
     hideLock();
     toast(`Failed to start: ${e.message}`, true);
   }
+}
+
+(async function start() {
+  let info;
+  // The main process enforces the license on every data call anyway, so if this fails the UI just carries on.
+  try { info = await api.licenseStatus(); } catch (e) { info = { allowed: true }; }
+  onLicense(info);
 })();

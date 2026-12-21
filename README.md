@@ -73,6 +73,19 @@ GNOME/KDE take the dock icon from a `.desktop` launcher whose `StartupWMClass` m
 
 **Help → Developer Details** shows the app version and the developer's contact details, which are read from [src/config/developer.json](src/config/developer.json). Phone, email and website are clickable. Leave a field empty to hide that row.
 
+## License check (kill switch)
+
+Both apps check their license with the **License Control** site (`../../secure_payments_app`, hosted on Vercel) when they start and once a day. They send the device ID, device type (Desktop/APK), device name, app version and the company details (name, address, phone, email, GSTIN, PAN), and get back a signed status:
+
+- **Free Tier**: the first check starts a 3-day trial. A banner shows the days left.
+- **Payment Required** (trial over), **Pause**, **Permanent Block**: a full-screen page explains the problem and shows the developer's contact details from `developer.json`. **Check again** asks the server right away. All data calls are refused, but no data is deleted.
+- **Active**: normal use.
+- Without internet the last signed status is used for up to 7 days.
+
+Settings are in [src/config/license.json](src/config/license.json): `enabled`, `serverUrl` (the Vercel URL), `publicKey` (from `npm run keys` in secure_payments_app), `offlineGraceDays`, `checkEveryHours`. **The check is off until `serverUrl` is set.** The Android build adds the server to the page's CSP automatically.
+
+Code: [src/core/license-core.js](src/core/license-core.js) (shared), [src/main/license.js](src/main/license.js) (desktop), `mobile/src/api-mobile.js` + `DeviceInfoPlugin.java` (Android). To test the desktop app against a local server: `LICENSE_SERVER_URL=http://localhost:3000 npm run start:linux`.
+
 ## Data
 
 The database file is `billing.db` in the Electron userData folder:
@@ -110,6 +123,7 @@ The debug APK works on any phone but is signed with a debug key. For the Play St
 ```
 src/core/db-core.js       SQLite schema, invoice calculation, queries  (shared: desktop + Android)
 src/core/security-core.js PIN lock, rate limit, idle lock              (shared: desktop + Android)
+src/core/license-core.js  license check / kill switch                 (shared: desktop + Android)
 src/main/main.js          window, IPC, logo picker, print/PDF
 src/main/db.js            desktop driver (node sqlite3) for db-core
 src/main/security.js      desktop PIN hashing (scrypt) for security-core

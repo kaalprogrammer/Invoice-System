@@ -61,8 +61,23 @@ function must(html, needle, file) {
   return html;
 }
 
+// The license check runs in the main page (api.js), so its CSP must allow that one server.
+const licenseCfg = require(path.join(ROOT, 'src', 'config', 'license.json'));
+let licenseOrigin = '';
+if (licenseCfg.enabled && licenseCfg.serverUrl) {
+  const u = new URL(licenseCfg.serverUrl);
+  if (u.protocol !== 'https:') throw new Error('license.json: serverUrl must start with https://');
+  licenseOrigin = u.origin;
+} else {
+  console.warn('License check is OFF in this build (src/config/license.json: enabled/serverUrl not set).');
+}
+
 patch('index.html', (h) => {
   must(h, '<link rel="stylesheet" href="styles.css" />', 'index.html');
+  if (licenseOrigin) {
+    must(h, "default-src 'self';", 'index.html');
+    h = h.replace("default-src 'self';", `default-src 'self'; connect-src 'self' ${licenseOrigin};`);
+  }
   must(h, '<script src="common.js"></script>', 'index.html');
   must(h, '<script src="renderer.js"></script>', 'index.html');
   return h

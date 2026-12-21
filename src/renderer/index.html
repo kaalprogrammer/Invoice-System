@@ -38,6 +38,25 @@
     </div>
   </div>
 
+  <!-- ================= LICENSE SCREEN (trial ended / paused / blocked / needs activation) ================= -->
+  <div id="licenseScreen" class="license-screen" role="dialog" aria-modal="true" aria-labelledby="licTitle">
+    <div class="license-card" id="licenseCard" tabindex="-1">
+      <img src="../assets/icon.png" alt="" class="lock-logo" />
+      <div class="lic-app">Invoice System</div>
+      <span class="lic-badge" id="licBadge" hidden></span>
+      <h1 id="licTitle">Checking your license…</h1>
+      <p class="lic-text" id="licText"></p>
+      <div class="lic-dev" id="licDev" hidden>
+        <div class="lic-dev-label">Contact the developer</div>
+        <div class="lic-dev-name" id="licDevName"></div>
+        <div id="licDevRows"></div>
+      </div>
+      <div class="lic-msg" id="licMsg"></div>
+      <button type="button" class="btn primary lic-btn" id="btnLicCheck">Check again</button>
+      <div class="lic-meta" id="licMeta"></div>
+    </div>
+  </div>
+
   <aside class="sidebar">
     <div class="brand">
       <img src="../assets/icon.png" alt="Invoice System" />
@@ -58,6 +77,10 @@
   </aside>
 
   <main>
+    <div class="trial-banner" id="trialBanner" role="status" hidden>
+      <span id="trialText"></span>
+      <button type="button" class="trial-link" id="btnTrialContact">Contact the developer</button>
+    </div>
     <!-- ================= HOME (dashboard) ================= -->
     <section id="view-home" class="view active">
       <div class="h-hero">

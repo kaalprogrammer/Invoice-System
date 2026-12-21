@@ -10,6 +10,7 @@ const call = async (channel, ...args) => {
 contextBridge.exposeInMainWorld('api', {
   appInfo: () => call('app:info'),
   openExternal: (url) => call('app:openExternal', url),
+  openDeveloper: () => call('app:openDeveloper'),
 
   getCompany: () => call('company:get'),
   saveCompany: (data) => call('company:save', data),
@@ -38,6 +39,11 @@ contextBridge.exposeInMainWorld('api', {
 
   print: () => call('print:print'),
   savePdf: (opts) => call('print:pdf', opts),
+
+  // License (kill switch)
+  licenseStatus: () => call('license:status'),
+  licenseCheck: () => call('license:check'),
+  onLicenseChanged: (cb) => ipcRenderer.on('license:changed', (_e, info) => cb(info)),
 
   // App lock
   lockStatus: () => call('lock:status'),
