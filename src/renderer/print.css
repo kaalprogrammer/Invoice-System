@@ -53,7 +53,7 @@ table.items th {
 }
 table.items th.num { text-align: right; }
 table.items td { padding: 6px; border-bottom: 1px solid #e3e6ec; vertical-align: top; }
-table.items tbody tr:nth-child(even) td { background: #f7f9fc; }
+table.items tbody tr:nth-child(even) td { background: transparent; }
 table.items tfoot td { font-weight: 600; border-top: 1px solid var(--accent, #1f3b6e); border-bottom: 1px solid var(--accent, #1f3b6e); }
 .sn { width: 28px; text-align: center; }
 .pname { font-weight: 600; }
@@ -142,7 +142,7 @@ table.items td.st-due { color: #b42727; font-weight: 600; }
 .a4.tpl-modern .bill-to { border-bottom: 0; }
 .a4.tpl-modern table.items th:first-child { border-radius: 6px 0 0 6px; }
 .a4.tpl-modern table.items th:last-child { border-radius: 0 6px 6px 0; }
-.a4.tpl-modern table.items tbody tr:nth-child(even) td { background: var(--accent-6, #f3f5f9); }
+.a4.tpl-modern table.items tbody tr:nth-child(even) td { background: transparent; }
 .a4.tpl-modern .words { background: var(--accent-8, #eff2f7); border-left: 0; border-radius: 6px; }
 
 /* Template: Minimal (black & white, ink saving) */
