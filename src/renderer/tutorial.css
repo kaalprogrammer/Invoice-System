@@ -1,6 +1,6 @@
 :root {
   --bg: #f4f6fa; --card: #fff; --text: #1d2433; --muted: #6b7486; --border: #dde2ea;
-  --primary: #1f5fbf; --side: #17223b; --side-text: #c8d1e3;
+  --primary: #1f5fbf; --side: #fff; --side-text: #475467;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -89,3 +89,11 @@ details p { margin: 0 0 12px; color: #3a4357; }
 
 mark { background: #ffe58a; padding: 0 1px; border-radius: 2px; }
 .no-results { color: var(--muted); padding: 40px 0; text-align: center; }
+
+/* Clean white contents list */
+.toc { border-right: 1px solid var(--border); }
+.toc-head { border-bottom-color: var(--border); }
+.toc-head b { color: var(--text); }
+#search { background: #f6f8fb; border-color: var(--border); color: var(--text); }
+nav a:hover { background: #f2f4f8; }
+nav a.active { background: #eaf1ff; color: var(--primary); font-weight: 600; }

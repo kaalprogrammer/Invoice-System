@@ -94,7 +94,7 @@ async function refreshHome() {
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   try {
     const h = new Date().getHours();
-    $('#hGreet').textContent = h < 12 ? 'Good morning ☀️' : h < 17 ? 'Good afternoon 👋' : 'Good evening 🌙';
+    $('#hGreet').textContent = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
     $('#hDate').textContent = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const [company, d] = await Promise.all([api.getCompany(), api.getDashboard({ today: todayISO() })]);
     $('#hCompany').textContent = company.name || 'Your Store';
@@ -358,8 +358,10 @@ function addRow(item = {}) {
     <td class="name-cell"><input class="f-name" value="${esc(item.product_name)}" placeholder="Search or type product" autocomplete="off" />
       <button type="button" class="pick-btn" tabindex="-1" title="Choose from product list">▾</button></td>
     <td><input class="f-desc" value="${esc(item.description)}" placeholder="Optional" /></td>
+    <td class="c-hsn"><input class="f-hsn" value="${esc(item.hsn)}" placeholder="HSN/SAC" maxlength="64" /></td>
     <td class="c-num"><input class="f-price" type="number" min="0" step="0.01" value="${item.unit_price ?? ''}" /></td>
     <td class="c-qty"><input class="f-qty" type="number" min="0" step="any" value="${item.qty ?? 1}" /></td>
+    <td class="c-num"><input class="f-disc" type="number" min="0" step="0.01" value="${item.discount ?? ''}" placeholder="0" /></td>
     <td class="c-num calc f-sub">0.00</td>
     <td class="c-tax line-only"><select class="f-rate">${rateOptions(rate)}</select></td>
     <td class="c-num calc f-tax line-only">0.00</td>
@@ -381,8 +383,10 @@ function readItems() {
   return $$('tr', tbody).map((tr) => ({
     product_name: $('.f-name', tr).value.trim(),
     description: $('.f-desc', tr).value.trim(),
+    hsn: $('.f-hsn', tr).value.trim(),
     unit_price: Number($('.f-price', tr).value) || 0,
     qty: Number($('.f-qty', tr).value) || 0,
+    discount: Number($('.f-disc', tr).value) || 0,
     tax_rate: Number($('.f-rate', tr).value) || 0,
     product_id: Number(tr.dataset.productId) || null,
   }));
@@ -397,30 +401,61 @@ function recalc() {
   // GST fields are irrelevant on an export / international invoice.
   $('#invIgst').closest('label').hidden = exportMode;
 
+  // First pass: gather each named line's gross, discount and taxable value (after the line discount).
+  const lines = [];
   let subtotal = 0;
-  let taxTotal = 0;
-  const byRate = new Map();
-
+  let lineDiscTotal = 0;
   $$('tr', tbody).forEach((tr, i) => {
     $('.c-sn', tr).textContent = i + 1;
     const price = round2($('.f-price', tr).value || 0);
     const qty = Number($('.f-qty', tr).value) || 0;
-    const sub = round2(price * qty);
+    const gross = round2(price * qty);
+    let disc = round2($('.f-disc', tr).value || 0);
+    if (disc < 0) disc = 0;
+    if (disc > gross) disc = gross;
+    const taxableLine = round2(gross - disc);
     const rate = Number($('.f-rate', tr).value) || 0;
-    const tax = lineMode ? round2((sub * rate) / 100) : 0;
-    $('.f-sub', tr).textContent = fmt(sub);
-    $('.f-tax', tr).textContent = fmt(tax);
-    $('.f-total', tr).textContent = fmt(sub + tax);
-    if (!$('.f-name', tr).value.trim()) return;
-    subtotal += sub;
-    taxTotal += tax;
-    if (lineMode && rate > 0) byRate.set(rate, round2((byRate.get(rate) || 0) + tax));
+    const named = !!$('.f-name', tr).value.trim();
+    tr._gross = gross; tr._taxableLine = taxableLine; tr._rate = rate;
+    $('.f-sub', tr).textContent = fmt(gross);
+    if (named) {
+      subtotal = round2(subtotal + gross);
+      lineDiscTotal = round2(lineDiscTotal + disc);
+      lines.push(tr);
+    } else {
+      $('.f-tax', tr).textContent = fmt(0);
+      $('.f-total', tr).textContent = fmt(taxableLine);
+    }
   });
 
-  subtotal = round2(subtotal);
+  const afterLine = round2(subtotal - lineDiscTotal);
+  let invDisc = round2($('#invDiscount').value || 0);
+  if (invDisc < 0) invDisc = 0;
+  if (invDisc > afterLine) invDisc = afterLine;
+  const taxableBase = round2(afterLine - invDisc);
+
+  // Apportion the invoice-level discount across lines (proportional to taxable value) for correct GST.
+  let taxTotal = 0;
+  let allocated = 0;
+  const byRate = new Map();
+  lines.forEach((tr, idx) => {
+    const net = (idx === lines.length - 1 || afterLine <= 0)
+      ? round2(taxableBase - allocated)
+      : round2(tr._taxableLine - invDisc * (tr._taxableLine / afterLine));
+    allocated = round2(allocated + net);
+    const rate = lineMode ? tr._rate : 0;
+    const tax = round2((net * rate) / 100);
+    $('.f-tax', tr).textContent = fmt(tax);
+    $('.f-total', tr).textContent = fmt(round2(net + tax));
+    if (lineMode) {
+      taxTotal = round2(taxTotal + tax);
+      if (rate > 0) byRate.set(rate, round2((byRate.get(rate) || 0) + tax));
+    }
+  });
+
   if (!lineMode && !exportMode) {
     const rate = Number($('#invTaxRate').value) || 0;
-    taxTotal = round2((subtotal * rate) / 100);
+    taxTotal = round2((taxableBase * rate) / 100);
     if (rate > 0) byRate.set(rate, taxTotal);
   }
   taxTotal = exportMode ? 0 : round2(taxTotal);
@@ -438,9 +473,15 @@ function recalc() {
   }
   if (!taxHtml && !exportMode) taxHtml = '<div class="row"><span>Tax</span><b>0.00</b></div>';
 
-  const raw = round2(subtotal + taxTotal);
+  const raw = round2(taxableBase + taxTotal);
   const grand = state.company.round_off ? Math.round(raw) : raw;
   $('#tSubtotal').textContent = fmt(subtotal);
+  // Item-discount and Taxable rows only appear when a discount is in play.
+  const hasDisc = lineDiscTotal > 0 || invDisc > 0;
+  $('#tItemDiscRow').hidden = lineDiscTotal <= 0;
+  $('#tItemDisc').textContent = `− ${fmt(lineDiscTotal)}`;
+  $('#tTaxableRow').hidden = !hasDisc;
+  $('#tTaxable').textContent = fmt(taxableBase);
   $('#tTaxRows').innerHTML = taxHtml;
   $('#tRound').textContent = fmt(round2(grand - raw));
   $('#tGrand').textContent = `₹ ${fmt(grand)}`;
@@ -478,6 +519,7 @@ tbody.addEventListener('change', recalc);
 $('#invTaxRate').addEventListener('change', recalc);
 $('#invIgst').addEventListener('change', recalc);
 $('#invExport').addEventListener('change', recalc);
+$('#invDiscount').addEventListener('input', recalc);
 $('#btnAddRow').addEventListener('click', () => $('.f-name', addRow()).focus());
 
 // Enter on the last qty field adds a new row; Ctrl+Enter anywhere adds a row.
@@ -540,6 +582,7 @@ function resetInvoice() {
   $('#custGstin').classList.remove('invalid');
   $('#invIgst').checked = false;
   $('#invExport').checked = false;
+  $('#invDiscount').value = '';
   applyInvoiceFormLayout();
   $('#invTaxRate').innerHTML = rateOptions(state.company.default_tax_rate);
   $('input[name=payStatus][value=paid]').checked = true;
@@ -574,6 +617,7 @@ async function editInvoice(id) {
     $('#invIgst').checked = !!inv.igst;
     applyInvoiceFormLayout();
     $('#invExport').checked = !!inv.export_invoice;
+    $('#invDiscount').value = inv.discount ? inv.discount : '';
     // An invoice saved before a toggle was turned off should still reveal its stored values.
     if (inv.customer_email) $('#custEmailWrap').hidden = false;
     if (inv.export_invoice) $('#invExportWrap').hidden = false;
@@ -625,6 +669,7 @@ async function saveInvoice(andPrint) {
     customer_gstin: gstin,
     igst: $('#invIgst').checked,
     export_invoice: $('#invExport').checked ? 1 : 0,
+    discount: Number($('#invDiscount').value) || 0,
     tax_mode: state.taxMode,
     tax_rate: Number($('#invTaxRate').value) || 0,
     notes: $('#invNotes').value.trim(),
@@ -770,8 +815,7 @@ function validateProd(d) {
   if (!Number.isFinite(d.sales_price) || d.sales_price < 0) return 'Enter a sales price of 0 or more.';
   const dupName = state.products.find((p) => norm(p.name) === norm(d.name) && p.id !== d.id);
   if (dupName) return `A product named "${dupName.name}" already exists.`;
-  const dupSku = d.sku && state.products.find((p) => norm(p.sku) === norm(d.sku) && p.id !== d.id);
-  if (dupSku) return `SKU "${d.sku}" is already used by "${dupSku.name}".`;
+  // HSN/SAC codes are shared by many products, so they need not be unique.
   return '';
 }
 
@@ -838,6 +882,7 @@ function applyProductToRow(tr, p) {
   const name = $('.f-name', tr);
   name.value = p.name;
   $('.f-price', tr).value = p.sales_price;
+  if (p.sku) $('.f-hsn', tr).value = p.sku;   // the product's HSN/SAC code
   tr.dataset.productId = p.id;
   markLinked(tr);
   recalc();

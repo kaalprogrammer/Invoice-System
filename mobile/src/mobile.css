@@ -160,16 +160,24 @@ body.has-overlay .prod-menu { display: none; }
   #itemsTable td.c-sn::before { content: 'Item '; display: inline; font-size: 13px; font-weight: 700; }
   #itemsTable td.name-cell, #itemsTable td:nth-child(3) { grid-column: 1 / -1; }
   #itemsTable td:nth-child(3)::before { content: 'Description'; }
-  #itemsTable td:nth-child(4)::before { content: 'Unit Price ₹'; }
-  #itemsTable td:nth-child(5)::before { content: 'Qty'; }
-  #itemsTable td:nth-child(6)::before { content: 'Subtotal ₹'; }
-  #itemsTable td:nth-child(7)::before { content: 'GST %'; }
-  #itemsTable td:nth-child(8)::before { content: 'Tax ₹'; }
-  #itemsTable td:nth-child(9)::before { content: 'Total ₹'; }
+  /* Columns: 1 #, 2 name, 3 description, 4 HSN/SAC, 5 price, 6 qty, 7 discount,
+     8 subtotal, 9 GST %, 10 tax, 11 total, 12 delete */
+  #itemsTable td:nth-child(4)::before { content: 'HSN/SAC'; }
+  #itemsTable td:nth-child(5)::before { content: 'Unit Price ₹'; }
+  #itemsTable td:nth-child(6)::before { content: 'Qty'; }
+  #itemsTable td:nth-child(7)::before { content: 'Discount ₹'; }
+  #itemsTable td:nth-child(8)::before { content: 'Subtotal ₹'; }
+  #itemsTable td:nth-child(9)::before { content: 'GST %'; }
+  #itemsTable td:nth-child(10)::before { content: 'Tax ₹'; }
+  #itemsTable td:nth-child(11)::before { content: 'Total ₹'; }
+  /* Row 1: HSN/SAC | Unit Price | Qty   Row 2: Discount | Subtotal (spans 2) */
+  #itemsTable td:nth-child(8) { grid-column: span 2; }
+  body.mode-line #itemsTable td:nth-child(8) { grid-column: auto; }
   #itemsTable .calc { padding: 10px 0 0; font-weight: 700; text-align: left; }
   #itemsTable td.c-del { position: absolute; top: 4px; right: 6px; }
   #itemsTable .del-btn { font-size: 26px; padding: 4px 10px; }
-  body.mode-invoice #itemsTable .line-only { display: none; }
+  body.mode-invoice #itemsTable .line-only,
+  body.mode-export #itemsTable .line-only { display: none; }
   .name-cell .pick-btn { width: 40px; }
   #btnAddRow { width: 100%; padding: 12px; border: 1.5px dashed #b9c6dc; color: var(--primary); font-weight: 600; background: #f7faff; }
 
@@ -229,4 +237,300 @@ body.has-overlay .prod-menu { display: none; }
   /* ---------------------------------------------------------------- lock screen */
   .lock-card { width: min(340px, 92vw); border-radius: 24px; }
   .keypad button { min-height: 58px; font-size: 22px; border-radius: 16px; }
+}
+
+/* ====================================================================== New Invoice (phone) */
+.m-total { display: none; }
+
+@media (max-width: 900px) {
+  body[data-view="invoice"] { --bar-h: 118px; }
+  #view-invoice .card { border-radius: 20px; padding: 16px; box-shadow: 0 6px 20px rgba(23,34,59,.07); }
+  #view-invoice input:not([type=checkbox]):not([type=radio]), #view-invoice select, #view-invoice textarea {
+    background-color: #f4f6fb; border: 1.5px solid #e6eaf3; border-radius: 12px;
+  }
+  #view-invoice input:focus, #view-invoice select:focus, #view-invoice textarea:focus {
+    background-color: #fff; border-color: #2a6fdb; outline: 3px solid rgba(42,111,219,.18);
+  }
+  #view-invoice input:disabled { color: #1f5fbf; font-weight: 700; }
+
+  /* section headings */
+  #view-invoice > .card.grid-4::before, #view-invoice .card:has(#itemsTable)::before, #view-invoice .notes::before {
+    display: block; font-size: 15px; font-weight: 700; color: #17223b;
+  }
+  #view-invoice > .card.grid-4::before { content: 'Customer'; grid-column: 1 / -1; order: -1; margin-top: 4px; }
+  #view-invoice .card:has(#itemsTable)::before { content: 'Items'; margin-bottom: 12px; }
+  #view-invoice .notes::before { content: 'Note'; margin-bottom: 8px; }
+
+  /* invoice number + date: blue tiles on top */
+  #view-invoice > .card.grid-4 > label:nth-child(-n+2) {
+    order: -2; padding: 10px 12px 12px; border-radius: 16px; color: #dbe7ff; min-width: 0;
+    background: linear-gradient(135deg, #2a6fdb, #172a55); box-shadow: 0 6px 14px rgba(31,95,191,.28);
+  }
+  #view-invoice > .card.grid-4 > label:nth-child(-n+2) input {
+    background: transparent; border: 0; border-radius: 6px; padding: 2px 0; min-height: 28px;
+    color: #fff; font-weight: 700; opacity: 1; -webkit-text-fill-color: #fff; color-scheme: dark;
+  }
+
+  /* item cards */
+  #view-invoice #itemsTable tr {
+    background: #fff; border-color: #dfe6f3; border-radius: 18px; padding: 14px 12px 14px 16px;
+    box-shadow: inset 4px 0 0 #2a6fdb, 0 4px 14px rgba(23,34,59,.06);
+  }
+  #view-invoice #itemsTable td.c-sn {
+    justify-self: start; padding: 3px 12px; border-radius: 999px; background: #e6efff; color: #1f5fbf;
+  }
+  #view-invoice #itemsTable .f-name { font-weight: 700; }
+  #view-invoice #itemsTable td.f-sub {
+    align-self: end; padding: 9px 12px; border-radius: 12px; background: #eaf7ef; color: #14703a;
+    font-size: 18px; text-align: right;
+  }
+  #view-invoice #itemsTable td.f-sub::before { color: #3f8f62; font-size: 11px; margin: 0; }
+  #view-invoice #itemsTable td.c-del { top: 10px; right: 10px; }
+  #view-invoice #itemsTable .del-btn {
+    width: 34px; height: 34px; padding: 0; border-radius: 50%; background: #fdecec; font-size: 22px;
+  }
+  #view-invoice #btnAddRow {
+    height: 52px; border: 2px dashed #9db8ea; border-radius: 16px; background: #eef4ff; font-size: 16px;
+  }
+
+  /* payment status */
+  #view-invoice .seg { border: 0; background: #eef2f8; padding: 4px; gap: 4px; border-radius: 16px; }
+  #view-invoice .seg span { border: 0; border-radius: 12px; font-weight: 600; transition: background .15s; }
+  #view-invoice .seg input:checked + span { box-shadow: 0 4px 10px rgba(16,24,40,.18); }
+  #view-invoice .seg input[value=unpaid]:checked + span { background: #c43d3d; }
+  #view-invoice .seg input[value=partial]:checked + span { background: #b56d00; }
+  #view-invoice .seg input[value=paid]:checked + span { background: #15803d; }
+
+  /* bill summary */
+  #view-invoice .card.totals {
+    color: #fff; padding: 18px; border-radius: 24px;
+    background: radial-gradient(120% 140% at 100% 0%, #2f6fd6 0%, #1f4f9f 38%, #152446 100%);
+    box-shadow: 0 12px 28px rgba(23,42,85,.35);
+  }
+  #view-invoice .totals::before { content: 'Bill summary'; display: block; font-weight: 700; margin-bottom: 8px; }
+  #view-invoice .totals .row { padding: 7px 0; }
+  #view-invoice .totals .row span { color: #d5e2fb; }
+  #view-invoice .totals .row select, #view-invoice .totals .disc-row input {
+    background-color: #fff; color: #17223b; border: 0;
+  }
+  #view-invoice #tItemDisc { color: #ffc2c2; }
+  #view-invoice .totals .grand { border-top: 1.5px dashed rgba(255,255,255,.35); font-size: 24px; margin-top: 8px; padding-top: 14px; }
+  #view-invoice .totals .grand span, #view-invoice .totals .grand b { color: #fff; }
+  #view-invoice .words { color: #c3d4f5; }
+
+  /* bottom bar: live total above the buttons */
+  #view-invoice .m-actionbar { flex-wrap: wrap; row-gap: 8px; border-radius: 22px 22px 0 0; }
+  #view-invoice .m-total {
+    display: flex; flex: 1 0 100%; align-items: baseline; justify-content: space-between; padding: 0 4px;
+    color: #6b7486; font-size: 13px; font-weight: 600;
+  }
+  #view-invoice .m-total b { color: #1f5fbf; font-size: 22px; font-variant-numeric: tabular-nums; }
+}
+
+/* ====================================================================== Modern, calm polish (phone) */
+.m-chips { display: none; }
+
+@media (max-width: 900px) {
+  /* ---- taps: no double-tap delay, no text selection, big targets, quick press feedback */
+  button, a, label, select, input, summary, .opt { touch-action: manipulation; }
+  button, .seg label, .radio-card, label.check, td.c-sel { -webkit-user-select: none; user-select: none; }
+  .btn, .btn.small { min-height: 44px; }
+  .seg span { min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  label.check { min-height: 40px; }
+  label.check input { width: 20px; height: 20px; }
+  .del-btn, .h-link { min-width: 44px; min-height: 44px; }
+  .btn:active, .backup-btn:active, .keypad button:active, .nav-btn:active, .m-navlink:active { transform: scale(.96); filter: brightness(.95); }
+  /* a finger leaves :hover stuck on, so cards must not stay lifted after a tap */
+  .h-stat:hover, .h-actions button:hover, .h-inv:hover { transform: none; box-shadow: var(--shadow); }
+  .h-stat:active, .h-actions button:active, .h-inv:active { transform: scale(.96); }
+  /* keep the page still when the keyboard closes, so the first tap lands where you aim */
+  body.m-typing[data-view] main { padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 20px); }
+  body.m-typing[data-view="invoice"] main, body.m-typing[data-view="company"] main {
+    padding-bottom: calc(var(--tabbar-h) + var(--bar-h) + env(safe-area-inset-bottom) + 16px);
+  }
+
+  /* ---- flat, clean surfaces */
+  :root { --shadow: 0 1px 3px rgba(16,24,40,.06); --radius: 16px; }
+  .m-topbar { background: #17223b; box-shadow: none; }
+  .card, #view-invoice .card { border: 1px solid #e8ecf3; box-shadow: var(--shadow); }
+  .m-actionbar .btn.primary, .nav-btn.active { background: #1f5fbf; box-shadow: none; }
+  #view-home { --shadow: 0 1px 3px rgba(16,24,40,.06); }
+  .h-hero { background: #1f5fbf; box-shadow: none; }
+  .h-hero::after { display: none; }
+  .h-cta { box-shadow: none; min-height: 52px; }
+  .h-stat, .h-actions button, .h-inv { border: 1px solid #e8ecf3; }
+
+  /* New Invoice, calmer */
+  #view-invoice > .card.grid-4 > label:nth-child(-n+2) { background: #17223b; box-shadow: none; }
+  #view-invoice #itemsTable tr { box-shadow: none; padding-left: 12px; }
+  #view-invoice .seg input:checked + span { box-shadow: none; }
+  #view-invoice .card.totals { background: #17223b; border: 0; box-shadow: none; }
+
+  /* bottom tabs: line icons with a soft pill on the active one */
+  .m-tab-ic { display: grid; place-items: center; width: 54px; height: 28px; border-radius: 999px; filter: none; opacity: 1;
+    transition: background .2s; }
+  .m-tab.active .m-tab-ic { background: #e6efff; transform: none; }
+  .m-tabbar { box-shadow: none; }
+
+  /* ---------------------------------------------------------------- Invoices */
+  #view-list .filters { gap: 8px; }
+  #view-list .filters input, #view-products .filters input { height: 48px; border-radius: 14px; background: #fff; }
+  #view-list .filters input[type=date] { flex: 1 1 40%; height: 44px; font-size: 14px; }
+  #fStatus { display: none; }
+  .m-chips { display: flex; gap: 8px; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .m-chip {
+    flex: 1 0 auto; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #dfe5ee;
+    background: #fff; color: #4a5468; font-family: inherit; font-size: 13.5px; font-weight: 600; transition: background .2s, color .2s, transform .1s;
+  }
+  .m-chip.active { background: #17223b; border-color: #17223b; color: #fff; }
+  .m-chip:active { transform: scale(.95); }
+
+  #view-list table.list tbody tr {
+    grid-template-columns: auto auto 1fr auto; gap: 4px 10px; align-items: center; padding: 14px;
+    border-color: #e8ecf3; border-radius: 16px; box-shadow: var(--shadow);
+  }
+  #view-list tbody td::before { content: none; }
+  #view-list tbody td.empty { grid-column: 1 / -1; grid-row: auto; }
+  #view-list tbody td:nth-child(4) { grid-area: 1 / 1 / 2 / 4; font-size: 16px; font-weight: 700; min-width: 0; }
+  #view-list tbody td:nth-child(7) { grid-area: 1 / 4; text-align: right !important; font-size: 17px; font-variant-numeric: tabular-nums; }
+  #view-list tbody td:nth-child(7):not(.empty)::before { content: '₹ '; color: inherit; font-size: 15px; font-weight: 700; }
+  #view-list tbody td:nth-child(2) { grid-area: 2 / 1; }
+  #view-list tbody td:nth-child(3) { grid-area: 2 / 2; }
+  #view-list tbody td:nth-child(2) b { font-weight: 600; }
+  #view-list tbody td:nth-child(2), #view-list tbody td:nth-child(3), #view-list tbody td:nth-child(5) { font-size: 12.5px; color: var(--muted); }
+  #view-list tbody td:nth-child(5) { grid-area: 3 / 1 / 4 / 3; }
+  #view-list tbody td:nth-child(10) { grid-area: 2 / 4; text-align: right !important; }
+  #view-list tbody td:nth-child(6), #view-list tbody td:nth-child(8), #view-list tbody td:nth-child(9):not(.bal-due) { display: none; }
+  #view-list tbody td.bal-due { grid-area: 3 / 3 / 4 / 5; text-align: right !important; font-size: 13px; }
+  #view-list tbody td.bal-due::before { content: 'Due ₹ '; color: inherit; font-weight: 600; }
+
+  #view-list tbody td.c-sel:has(.sel-inv) {
+    grid-area: 4 / 1 / 5 / 5; min-height: 40px; width: auto; border-top: 1px solid #eef1f5; margin-top: 8px; padding-top: 4px;
+  }
+  #view-list tbody td.c-sel:has(.sel-inv)::after { content: 'Add to statement'; }
+  #view-list tbody td:last-child {
+    grid-area: 5 / 1 / 6 / 5; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-top: 6px;
+  }
+  #view-list tbody td:last-child .btn { padding: 0; min-width: 0; font-size: 14px; font-weight: 600; background: #f2f5fa; border-color: transparent; }
+  #view-list tbody td:last-child .btn[data-act=pay] { background: #e6efff; color: #1f5fbf; }
+  #view-list tbody td:last-child .btn.danger { background: #fdf0f0; color: var(--danger); }
+  #view-list tbody tr:has(.sel-inv:checked) { border-color: #1f5fbf; background: #f5f9ff; }
+
+  #view-list table.list tfoot tr { padding: 14px; border-radius: 16px; background: #fff; border: 1px solid #e8ecf3; }
+  #view-list table.list tfoot td { border: 0; padding: 0; }
+  #listTax, #listPaid { display: none !important; }
+
+  /* dialogs open as bottom sheets */
+  dialog { width: 100% !important; max-width: 100%; margin: auto auto 0; border-radius: 24px 24px 0 0;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); }
+  dialog[open] { animation: m-sheet .26s cubic-bezier(.2,.8,.2,1); }
+  dialog[open]::backdrop { animation: m-view-in .2s ease; }
+
+  /* list wrappers stay invisible; only the cards inside have borders */
+  #view-list .card, #view-products .card { border: 0; box-shadow: none; }
+
+  /* ---------------------------------------------------------------- Products */
+  #view-products table.list tbody tr { grid-template-columns: 1fr auto; align-items: center; border-color: #e8ecf3; border-radius: 16px;
+    padding: 14px; box-shadow: var(--shadow); }
+  #view-products tbody td::before { content: none; }
+  #view-products tbody td:nth-child(1) { grid-area: 1 / 1; font-size: 16px; }
+  #view-products tbody td:nth-child(3) { grid-area: 1 / 2; text-align: right !important; font-size: 17px; font-weight: 700; }
+  #view-products tbody td:nth-child(3)::before { content: '₹ '; color: inherit; font-size: 15px; font-weight: 700; }
+  #view-products tbody td:nth-child(2) { grid-area: 2 / 1; }
+  #view-products tbody td:nth-child(4) { grid-area: 2 / 2; text-align: right !important; font-size: 12.5px; color: var(--muted); }
+  #view-products tbody td:nth-child(4)::before { content: 'Used in invoices: '; color: inherit; font-size: inherit; font-weight: 400; }
+  #view-products tbody td.empty { grid-area: auto; grid-column: 1 / -1; }
+  #view-products tbody td.empty::before { content: none; }
+  #view-products tbody td:last-child:not(.empty) { grid-area: 3 / 1 / 4 / 3; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 8px; }
+  #view-products tbody td:last-child .btn { background: #f2f5fa; border-color: transparent; font-weight: 600; }
+  #view-products tbody td:last-child .btn.danger { background: #fdf0f0; }
+  #btnAddProduct { width: 100%; height: 48px; border-radius: 14px; }
+
+  #view-products tbody td:nth-child(4) { white-space: nowrap !important; }
+  dialog button { min-width: 44px; min-height: 44px; }
+  /* small entrance animation for each screen */
+  .view.active > .card, .view.active > .bottom, .view.active .h-hero { animation: m-fade-in .24s ease backwards; }
+  #view-list.active .filters { animation: m-view-in .2s ease; }
+}
+
+@keyframes m-sheet { from { transform: translateY(100%); } to { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ====================================================================== Clean white layout (phone) */
+@media (max-width: 900px) {
+  :root { --bg: #f6f8fb; --border: #e6eaf1; --tabbar-h: 64px; --shadow: none; }
+  .card, #view-invoice .card { border: 1px solid var(--border); box-shadow: none; }
+
+  /* white top bar */
+  .m-topbar { background: #fff; color: #101828; border-bottom: 1px solid var(--border); }
+  .m-title { font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+  .m-icon { color: #101828; }
+  .m-icon:active { background: #eef1f6; }
+  .m-burger i { background: #101828; }
+  #mLockBtn { background: #f2f4f8; }
+
+  /* white menu */
+  .sidebar { background: #fff; color: #344054; }
+  .brand { color: #101828; border-bottom-color: var(--border); }
+  .brand .company-name { color: var(--muted); }
+  .nav-btn, .m-navlink { display: flex; align-items: center; gap: 12px; }
+  .nav-btn.active { background: #eaf1ff; color: #1f5fbf; font-weight: 650; box-shadow: none; }
+  .m-help { border-top-color: var(--border); }
+  .lock-btn { display: flex; align-items: center; gap: 10px; background: #fff; color: #344054; border-color: var(--border); }
+  .sidebar-foot { display: block; }
+
+  /* bottom bar: five tabs, New in the middle */
+  .m-tabbar { background: #fff; backdrop-filter: none; -webkit-backdrop-filter: none; border-top-color: var(--border); }
+  .m-tab { color: #667085; }
+  .m-tab-ic { width: 48px; height: 30px; }
+  .m-tab[data-view=invoice] .m-tab-ic { background: #1f5fbf; color: #fff; width: 56px; height: 34px; }
+  .m-tab[data-view=invoice].active .m-tab-ic { background: #174a96; }
+  .m-tab[data-view=invoice] .ic, .m-tab[data-view=invoice] svg { stroke-width: 2.4; }
+
+  /* Home */
+  #view-home .h-hero { border-radius: 20px; background: #fff; border: 1px solid var(--border); box-shadow: none; }
+  #view-home .h-cta { background: #1f5fbf; color: #fff; }
+  #view-home .h-stats { gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+  #view-home .h-stat { border: 0; border-radius: 0; box-shadow: none; }
+  #view-home .h-sec { margin-top: 18px; }
+  /* New, Invoices, Products and Settings are in the bottom bar, so only the other actions stay here */
+  #view-home .h-actions { grid-template-columns: 1fr 1fr; }
+  #view-home .h-actions button:not([data-go=due]):not([data-go=backup]) { display: none; }
+  #view-home .h-actions button { flex-direction: row; justify-content: center; min-height: 60px; padding: 10px; border-radius: 16px; }
+  #view-home .h-actions .h-ico { width: 36px; height: 36px; border-radius: 10px; }
+  #view-home .h-recent { gap: 0; background: #fff; border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+  #view-home .h-inv { border: 0; border-radius: 0; box-shadow: none; min-height: 66px; }
+  #view-home .h-inv + .h-inv { border-top: 1px solid #eef1f5; }
+  #view-home .h-empty { border: 0; }
+
+  /* Invoices and Products: card with a footer strip of actions */
+  .m-chip.active { background: #1f5fbf; border-color: #1f5fbf; }
+  #view-list table.list tbody tr, #view-products table.list tbody tr { border: 1px solid var(--border); box-shadow: none; padding-bottom: 0; }
+  #view-list tbody td:last-child, #view-products tbody td:last-child:not(.empty) {
+    gap: 0; margin: 6px -14px 0; padding: 0; border-top: 1px solid #eef1f5;
+  }
+  #view-list tbody td:last-child .btn, #view-products tbody td:last-child .btn {
+    background: none; border: 0; border-radius: 0; min-height: 50px; color: #1f5fbf;
+  }
+  #view-list tbody td:last-child .btn + .btn, #view-products tbody td:last-child .btn + .btn { border-left: 1px solid #eef1f5; }
+  #view-list tbody td:last-child .btn.danger, #view-products tbody td:last-child .btn.danger { background: none; color: var(--danger); }
+  #view-list tbody td:last-child .btn:active, #view-products tbody td:last-child .btn:active { background: #eef3fc; transform: none; }
+
+  /* New Invoice */
+  #view-invoice > .card.grid-4::before, #view-invoice .card:has(#itemsTable)::before, #view-invoice .notes::before { color: #101828; }
+  #view-invoice > .card.grid-4 > label:nth-child(-n+2) { background: #f2f6fd; border: 1px solid #dbe6fa; color: var(--muted); box-shadow: none; }
+  #view-invoice > .card.grid-4 > label:nth-child(-n+2) input { color: #101828; -webkit-text-fill-color: #101828; color-scheme: light; }
+  #view-invoice #itemsTable tr { box-shadow: none; }
+  #view-invoice .card.totals { background: #fff; color: #101828; border: 1px solid var(--border); border-radius: 18px; }
+  #view-invoice .totals .row span { color: #475467; }
+  #view-invoice .totals .row select, #view-invoice .totals .disc-row input { background-color: #f2f4f8; color: #101828; }
+  #view-invoice #tItemDisc { color: var(--danger); }
+  #view-invoice .totals .grand { border-top-color: #cfd8e6; }
+  #view-invoice .totals .grand span { color: #101828; }
+  #view-invoice .totals .grand b { color: #1f5fbf; }
+  #view-invoice .words { color: var(--muted); }
+  #view-invoice .m-actionbar { border-radius: 0; box-shadow: none; }
 }

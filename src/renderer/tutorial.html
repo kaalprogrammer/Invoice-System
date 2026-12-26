@@ -43,12 +43,12 @@
       <h1>Getting Started</h1>
       <p class="lead">Invoice System creates GST invoices for your outlet, keeps track of who has paid,
         and prints on A4 paper or an 80mm thermal printer. Everything is stored on this computer.</p>
-      <p>Open these screens from the left sidebar:</p>
+      <p>Open these screens from the menu at the top (on a phone, from the bar at the bottom):</p>
       <div class="cards">
         <div class="card"><b>🏠 Home</b><span>Opens when the app starts: today's sales, this month's sales and collections, balance due, quick actions and your latest invoices. Click a card to open the matching list, or a recent invoice to view or print it.</span></div>
         <div class="card"><b>➕ New Invoice</b><span>Make a bill for a customer.</span></div>
         <div class="card"><b>📄 Invoices</b><span>Search, reprint, edit invoices and record payments.</span></div>
-        <div class="card"><b>📦 Products</b><span>Your product list with SKU and sales price.</span></div>
+        <div class="card"><b>📦 Products</b><span>Your product list with HSN/SAC code and sales price.</span></div>
         <div class="card"><b>⚙️ Company Settings</b><span>Your store details, logo, tax, print options, PIN and backup.</span></div>
       </div>
       <h3>First-time setup (do this once)</h3>
@@ -67,7 +67,7 @@
       <p>Everything entered here is printed at the top of every invoice.</p>
       <h3>Company Details</h3>
       <table class="kv">
-        <tr><td>Company / Store Name</td><td>Required. Shown in large text on the invoice and in the sidebar.</td></tr>
+        <tr><td>Company / Store Name</td><td>Required. Shown in large text on the invoice and in the app menu.</td></tr>
         <tr><td>Address, City, PIN Code</td><td>Printed below your store name.</td></tr>
         <tr><td>State</td><td>Choose from the list. The GST state code (for example 27 for Maharashtra) is added automatically.</td></tr>
         <tr><td>Phone, Email</td><td>Printed on the invoice header.</td></tr>
@@ -135,7 +135,7 @@
       <p>Protect your invoices with a 4-digit PIN. Once a PIN is set, the <b>unlock screen</b> appears:</p>
       <ul>
         <li>every time the app is opened,</li>
-        <li>when you click <b>🔒 Lock App</b> at the bottom of the sidebar (or press <kbd>Ctrl</kbd>+<kbd>L</kbd>),</li>
+        <li>when you click <b>🔒 Lock App</b> at the top right (or press <kbd>Ctrl</kbd>+<kbd>L</kbd>),</li>
         <li>automatically after the chosen time with no activity (default 5 minutes).</li>
       </ul>
       <h3>Set your PIN</h3>
@@ -197,18 +197,18 @@
     <section id="products">
       <h1>Products</h1>
       <p>Keep a list of the products you sell, so you can pick them on invoices instead of typing names and prices every time.
-        Open <b>📦 Products</b> in the sidebar.</p>
+        Open <b>📦 Products</b> in the menu.</p>
       <h3>Add, edit or delete</h3>
       <ol class="steps">
         <li>Click <b>+ Add Product</b>.</li>
-        <li>Enter the <b>Product Name</b> (required), an optional <b>SKU</b> (your item code, e.g. <code>RICE-5KG</code>) and the <b>Sales Price</b> in ₹ (without GST).</li>
+        <li>Enter the <b>Product Name</b> (required), an optional <b>HSN/SAC Code</b> (the GST code for the item, e.g. <code>1006</code> for goods or <code>9983</code> for services) and the <b>Sales Price</b> in ₹ (without GST).</li>
         <li>Click <b>Save Product</b>.</li>
       </ol>
       <ul>
-        <li>Use the search box to find a product by name or SKU.</li>
-        <li><b>Edit</b> changes the name, SKU or price. <b>Delete</b> removes it from the list.</li>
+        <li>Use the search box to find a product by name or HSN/SAC code.</li>
+        <li><b>Edit</b> changes the name, HSN/SAC code or price. <b>Delete</b> removes it from the list.</li>
         <li><b>Used in Invoices</b> shows how many invoice lines used the product.</li>
-        <li>Two products cannot have the same name or the same SKU (upper/lower case does not matter).</li>
+        <li>Two products cannot have the same name (upper/lower case does not matter). Many products may share the same HSN/SAC code.</li>
       </ul>
       <div class="tip">Editing or deleting a product <b>never changes old invoices</b>. Each invoice keeps the name and price it was billed with.</div>
     </section>
@@ -219,19 +219,22 @@
       <ol class="steps">
         <li>Click <b>➕ New Invoice</b>. The invoice number and today's date are filled in for you.</li>
         <li><b>Customer details (all optional):</b> name, mobile, address and GSTIN. If the name is left empty, the bill shows "Walk-in Customer".</li>
-        <li><b>Add products.</b> Click the <b>Product Name</b> box and start typing a name or SKU. A list of matching products
+        <li><b>Add products.</b> Click the <b>Product Name</b> box and start typing a name or HSN/SAC code. A list of matching products
           opens: click one, or use <kbd>↓</kbd> <kbd>↑</kbd> and <kbd>Enter</kbd>. The name and sales price are filled in and the cursor
           jumps to <b>Qty</b>. Click <b>▾</b> to browse all products. In each row you have:
           <ul>
             <li><b>Product Name</b> (required). You can also type any name that is not in your list.</li>
             <li><b>Description</b> (optional; printed in small text under the product, for example a brand or size)</li>
+            <li><b>HSN/SAC</b> (optional GST code; filled in automatically when you pick a product that has one, and printed on the invoice)</li>
             <li><b>Unit Price</b> in ₹ (without GST)</li>
             <li><b>Qty</b>. Decimals are allowed, for example 1.5 kg.</li>
+            <li><b>Discount (₹)</b> (optional; a rupee amount taken off that line, for example Unit Price 500 with Discount 200 bills the line at 300)</li>
           </ul>
           <b>Subtotal</b> (Unit Price × Qty) is calculated automatically. In per-line tax mode, also choose the <b>GST %</b> for each row.
         </li>
         <li>Click <b>+ Add Item</b> (or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>) for more rows. Click the red <b>×</b> to remove a row.</li>
         <li>In whole-invoice tax mode, choose the <b>GST Rate</b> in the totals box on the right.</li>
+        <li>To discount the whole bill, type an amount in <b>Invoice Discount (₹)</b> in the totals box; it is taken off the subtotal before GST.</li>
         <li>Check the totals: Subtotal, CGST/SGST or IGST, Round Off and <b>Grand Total</b>, with the amount in words below.</li>
         <li>Choose the payment status (see the next section) and add any <b>Notes</b> you want printed.</li>
         <li>Click <b>Save</b>, or <b>Save &amp; Print</b> to save and open the print preview straight away.</li>
@@ -240,7 +243,7 @@
       <p>If the name you typed is not in your product list, the dropdown shows <b>＋ Create product "…"</b>. Creating it takes two confirmations so nothing is added by mistake:</p>
       <ol class="steps">
         <li>Click <b>＋ Create product</b> (or press <kbd>Enter</kbd> on it). The <b>Create New Product</b> window opens with the name filled in.</li>
-        <li><b>Step 1, Product details:</b> check the name, add a SKU if you like, enter the sales price, and click <b>Next →</b>.</li>
+        <li><b>Step 1, Product details:</b> check the name, add an HSN/SAC code if you like, enter the sales price, and click <b>Next →</b>.</li>
         <li><b>Step 2, Confirm:</b> review the details and click <b>Yes, Create Product</b>. Click <b>← Back</b> to change something, or <b>×</b> to cancel; nothing is saved until you confirm.</li>
       </ol>
       <p>The product is saved to your list and filled into the invoice row.</p>
@@ -403,7 +406,7 @@
       <table>
         <tr><th>Desktop</th><th>Phone</th></tr>
         <tr><td>Buttons at the top of a screen</td><td>Save, Save &amp; Print and Save Settings are in a bar at the bottom of the screen (it hides while you type).</td></tr>
-        <tr><td>Left sidebar</td><td>Tap <b>☰</b> (top left) to open the menu. <b>How to Use</b> and <b>Developer Details</b> are at the bottom of the menu.</td></tr>
+        <tr><td>Top menu</td><td>The main screens are in the bar at the bottom. Tap <b>☰</b> (top left) for <b>How to Use</b> and <b>Developer Details</b>.</td></tr>
         <tr><td>Lock App button / Ctrl+L</td><td>Tap <b>🔒</b> (top right). The idle auto-lock works the same; time spent with the app in the background counts as idle.</td></tr>
         <tr><td>Print</td><td><b>Print</b> opens the Android print screen. Choose a Wi-Fi or Bluetooth printer (its print service app must be installed) or <b>Save as PDF</b>.</td></tr>
         <tr><td>Save PDF</td><td><b>Share PDF</b> makes the PDF and opens the share sheet: send it on WhatsApp, Gmail, or save it to Drive or Files.</td></tr>

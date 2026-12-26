@@ -85,15 +85,30 @@ function splitTax(tax) {
   return [half, round2(tax - half)];
 }
 
+/** Discount figures for an invoice: total of per-line discounts, the invoice-level
+    discount, and the final taxable amount (subtotal - all discounts). */
+function invoiceDiscounts(inv) {
+  const lineDisc = round2((inv.items || []).reduce((s, it) => s + (Number(it.discount) || 0), 0));
+  const invDisc = round2(Number(inv.discount) || 0);
+  const taxable = round2((Number(inv.subtotal) || 0) - lineDisc - invDisc);
+  return { lineDisc, invDisc, taxable };
+}
+
+/** Net taxable value of a line after both the line discount and its share of the
+    invoice-level discount (stored implicitly as total - tax). */
+function lineNetTaxable(it) {
+  return round2((Number(it.total) || 0) - (Number(it.tax_amount) || 0));
+}
+
 function taxSummary(inv) {
   if (inv.tax_mode === 'invoice') {
-    return inv.tax_rate > 0 ? [{ rate: inv.tax_rate, taxable: inv.subtotal, tax: inv.tax_total }] : [];
+    return inv.tax_rate > 0 ? [{ rate: inv.tax_rate, taxable: invoiceDiscounts(inv).taxable, tax: inv.tax_total }] : [];
   }
   const map = new Map();
   for (const it of inv.items) {
     if (!(it.tax_rate > 0)) continue;
     const row = map.get(it.tax_rate) || { rate: it.tax_rate, taxable: 0, tax: 0 };
-    row.taxable = round2(row.taxable + it.subtotal);
+    row.taxable = round2(row.taxable + lineNetTaxable(it));
     row.tax = round2(row.tax + it.tax_amount);
     map.set(it.tax_rate, row);
   }
@@ -143,25 +158,47 @@ function renderA4(c, inv, qrSrc) {
   // Export / international invoices never carry GST wording.
   const title = esc(L.title.trim()) || (exportInv ? 'INVOICE' : (c.gstin ? 'TAX INVOICE' : 'INVOICE'));
 
-  const head = line
-    ? `<th class="sn">#</th><th>Product</th><th class="num">Unit Price</th><th class="num">Qty</th>
-       <th class="num">Taxable Value</th><th class="num">GST %</th><th class="num">GST Amt</th><th class="num">Total</th>`
-    : `<th class="sn">#</th><th>Product</th><th class="num">Unit Price</th><th class="num">Qty</th><th class="num">Subtotal</th>`;
+  const disc = invoiceDiscounts(inv);
+  const afterLine = round2(inv.subtotal - disc.lineDisc);
+  // Only show the HSN/SAC and Discount columns when at least one line uses them.
+  const anyHsn = inv.items.some((it) => (it.hsn || '').trim());
+  const anyDisc = inv.items.some((it) => (Number(it.discount) || 0) > 0);
+  const amountLabel = line ? 'Taxable Value' : 'Amount';
 
-  const rows = inv.items.map((it, i) => `
+  const head = [
+    '<th class="sn">#</th>', '<th>Product</th>',
+    anyHsn ? '<th>HSN/SAC</th>' : '',
+    '<th class="num">Unit Price</th>', '<th class="num">Qty</th>',
+    anyDisc ? '<th class="num">Discount</th>' : '',
+    `<th class="num">${amountLabel}</th>`,
+    line ? '<th class="num">GST %</th><th class="num">GST Amt</th><th class="num">Total</th>' : '',
+  ].join('');
+
+  const rows = inv.items.map((it, i) => {
+    const shown = line ? lineNetTaxable(it) : round2(it.subtotal - (Number(it.discount) || 0));
+    return `
     <tr>
       <td class="sn">${i + 1}</td>
       <td><div class="pname">${esc(it.product_name)}</div>${L.show_description && it.description ? `<div class="pdesc">${esc(it.description)}</div>` : ''}</td>
+      ${anyHsn ? `<td>${esc(it.hsn || '')}</td>` : ''}
       <td class="num">${fmt(it.unit_price)}</td>
       <td class="num">${fmtQty(it.qty)}</td>
-      <td class="num">${fmt(it.subtotal)}</td>
+      ${anyDisc ? `<td class="num">${(Number(it.discount) || 0) ? fmt(it.discount) : '—'}</td>` : ''}
+      <td class="num">${fmt(shown)}</td>
       ${line ? `<td class="num">${it.tax_rate}%</td><td class="num">${fmt(it.tax_amount)}</td><td class="num">${fmt(it.total)}</td>` : ''}
-    </tr>`).join('');
+    </tr>`;
+  }).join('');
 
   const totalQty = inv.items.reduce((s, it) => s + it.qty, 0);
-  const foot = line
-    ? `<td></td><td>Total</td><td></td><td class="num">${fmtQty(totalQty)}</td><td class="num">${fmt(inv.subtotal)}</td><td></td><td class="num">${fmt(inv.tax_total)}</td><td class="num">${fmt(inv.subtotal + inv.tax_total)}</td>`
-    : `<td></td><td>Total</td><td></td><td class="num">${fmtQty(totalQty)}</td><td class="num">${fmt(inv.subtotal)}</td>`;
+  const footAmount = line ? disc.taxable : afterLine;
+  const foot = [
+    '<td></td><td>Total</td>',
+    anyHsn ? '<td></td>' : '',
+    `<td></td><td class="num">${fmtQty(totalQty)}</td>`,
+    anyDisc ? `<td class="num">${disc.lineDisc ? fmt(disc.lineDisc) : ''}</td>` : '',
+    `<td class="num">${fmt(footAmount)}</td>`,
+    line ? `<td></td><td class="num">${fmt(inv.tax_total)}</td><td class="num">${fmt(round2(disc.taxable + inv.tax_total))}</td>` : '',
+  ].join('');
 
   const summaryTable = L.show_tax_summary && line && summary.length ? `
     <table class="tax-summary">
@@ -178,6 +215,9 @@ function renderA4(c, inv, qrSrc) {
 
   const totals = [
     ['Subtotal', inv.subtotal],
+    ...(disc.lineDisc ? [['Item Discount', -disc.lineDisc]] : []),
+    ...(disc.invDisc ? [['Invoice Discount', -disc.invDisc]] : []),
+    ...((disc.lineDisc || disc.invDisc) ? [['Taxable', disc.taxable]] : []),
     ...taxLines(inv, summary),
     ...(inv.round_off ? [['Round Off', inv.round_off]] : []),
   ];
@@ -246,7 +286,7 @@ function renderA4(c, inv, qrSrc) {
       </div>
       <div class="right">
         <table class="totals">
-          ${totals.map(([k, v]) => `<tr><td>${k}</td><td class="num">${fmt(v)}</td></tr>`).join('')}
+          ${totals.map(([k, v]) => `<tr><td>${k}</td><td class="num">${v < 0 ? `− ${fmt(-v)}` : fmt(v)}</td></tr>`).join('')}
           <tr class="grand"><td>Grand Total</td><td class="num">₹ ${fmt(inv.grand_total)}</td></tr>
           ${paymentRows(inv).map(([k, v], i) => `<tr class="${i ? 'due' : 'paid-row'}"><td>${k}</td><td class="num">₹ ${fmt(v)}</td></tr>`).join('')}
         </table>
@@ -278,16 +318,22 @@ function renderThermal(c, inv, qrSrc) {
   const line = inv.tax_mode === 'line' && !exportInv;
   const summary = exportInv ? [] : taxSummary(inv);
   const title = esc(L.title.trim()) || (exportInv ? 'INVOICE' : (c.gstin ? 'TAX INVOICE' : 'INVOICE'));
+  const disc = invoiceDiscounts(inv);
   const items = inv.items.map((it) => `
     <div class="t-item">
       <div class="t-name">${esc(it.product_name)}</div>
+      ${it.hsn ? `<div class="t-desc">HSN/SAC: ${esc(it.hsn)}</div>` : ''}
       ${L.show_description && it.description ? `<div class="t-desc">${esc(it.description)}</div>` : ''}
       <div class="t-row"><span>${fmtQty(it.qty)} x ${fmt(it.unit_price)}</span><span>${fmt(it.subtotal)}</span></div>
+      ${(Number(it.discount) || 0) > 0 ? `<div class="t-row t-desc"><span>Discount</span><span>− ${fmt(it.discount)}</span></div>` : ''}
       ${line && it.tax_rate > 0 ? `<div class="t-row t-desc"><span>GST ${it.tax_rate}%</span><span>${fmt(it.tax_amount)}</span></div>` : ''}
     </div>`).join('');
 
   const totals = [
     ['Subtotal', inv.subtotal],
+    ...(disc.lineDisc ? [['Item Discount', -disc.lineDisc]] : []),
+    ...(disc.invDisc ? [['Invoice Discount', -disc.invDisc]] : []),
+    ...((disc.lineDisc || disc.invDisc) ? [['Taxable', disc.taxable]] : []),
     ...taxLines(inv, summary),
     ...(inv.round_off ? [['Round Off', inv.round_off]] : []),
   ];
@@ -319,7 +365,7 @@ function renderThermal(c, inv, qrSrc) {
     <div class="t-sep"></div>
     ${items}
     <div class="t-sep"></div>
-    ${totals.map(([k, v]) => `<div class="t-row"><span>${k}</span><span>${fmt(v)}</span></div>`).join('')}
+    ${totals.map(([k, v]) => `<div class="t-row"><span>${k}</span><span>${v < 0 ? `− ${fmt(-v)}` : fmt(v)}</span></div>`).join('')}
     <div class="t-row t-grand"><span>TOTAL</span><span>₹ ${fmt(inv.grand_total)}</span></div>
     ${paymentRows(inv).map(([k, v]) => `<div class="t-row"><span>${k}</span><span>${fmt(v)}</span></div>`).join('')}
     ${L.show_stamp ? `<div class="t-center t-status">*** ${STATUS_STAMP[inv.status]} ***</div>` : ''}
@@ -535,24 +581,29 @@ function sampleInvoice(c) {
   const lineMode = c.tax_mode === 'line';
   const defRate = Number(c.default_tax_rate) || 0;
   const src = [
-    ['Basmati Rice 5kg', 'India Gate Classic', 549, 2, 5],
-    ['Sunflower Oil 1L', 'Fortune', 165.5, 3, 5],
-    ['Bath Soap (Pack of 4)', '', 180, 1, 18],
+    // name, description, price, qty, rate, hsn, line discount (₹)
+    ['Basmati Rice 5kg', 'India Gate Classic', 549, 2, 5, '1006', 0],
+    ['Sunflower Oil 1L', 'Fortune', 165.5, 3, 5, '1512', 46.5],
+    ['Bath Soap (Pack of 4)', '', 180, 1, 18, '3401', 0],
   ];
-  const items = src.map(([name, desc, price, qty, rate]) => {
+  const items = src.map(([name, desc, price, qty, rate, hsn, disc]) => {
     const subtotal = round2(price * qty);
+    const discount = round2(disc || 0);
+    const taxable = round2(subtotal - discount);
     const taxRate = lineMode ? rate : 0;
-    const tax = round2((subtotal * taxRate) / 100);
+    const tax = round2((taxable * taxRate) / 100);
     return {
-      product_name: name, description: desc, unit_price: price, qty, subtotal,
-      tax_rate: taxRate, tax_amount: tax, total: round2(subtotal + tax),
+      product_name: name, description: desc, hsn, unit_price: price, qty, subtotal, discount,
+      tax_rate: taxRate, tax_amount: tax, total: round2(taxable + tax),
     };
   });
   const subtotal = round2(items.reduce((s, it) => s + it.subtotal, 0));
+  const lineDisc = round2(items.reduce((s, it) => s + it.discount, 0));
+  const taxableBase = round2(subtotal - lineDisc);     // the sample has no invoice-level discount
   const taxTotal = lineMode
     ? round2(items.reduce((s, it) => s + it.tax_amount, 0))
-    : round2((subtotal * defRate) / 100);
-  const raw = round2(subtotal + taxTotal);
+    : round2((taxableBase * defRate) / 100);
+  const raw = round2(taxableBase + taxTotal);
   const grand = c.round_off ? Math.round(raw) : raw;
   const paid = 500;
   return {
@@ -564,6 +615,7 @@ function sampleInvoice(c) {
     customer_email: 'customer@example.com',
     customer_gstin: '',
     export_invoice: 0,
+    discount: 0,
     tax_mode: lineMode ? 'line' : 'invoice',
     tax_rate: lineMode ? 0 : defRate,
     igst: 0,

@@ -63,6 +63,7 @@ function createStore(driver) {
       tax_rate         REAL DEFAULT 0,           -- used when tax_mode = 'invoice'
       igst             INTEGER DEFAULT 0,        -- 1 = inter-state (IGST), 0 = CGST+SGST
       export_invoice   INTEGER DEFAULT 0,        -- 1 = export / international (no GST shown)
+      discount         REAL DEFAULT 0,           -- invoice-level discount amount (₹), off the subtotal
       subtotal         REAL NOT NULL,
       tax_total        REAL NOT NULL,
       round_off        REAL DEFAULT 0,
@@ -78,9 +79,11 @@ function createStore(driver) {
       sort          INTEGER NOT NULL,
       product_name  TEXT NOT NULL,
       description   TEXT DEFAULT '',
+      hsn           TEXT DEFAULT '',
       unit_price    REAL NOT NULL,
       qty           REAL NOT NULL,
       subtotal      REAL NOT NULL,
+      discount      REAL DEFAULT 0,
       tax_rate      REAL DEFAULT 0,
       tax_amount    REAL DEFAULT 0,
       total         REAL NOT NULL
@@ -96,7 +99,8 @@ function createStore(driver) {
       updated_at   TEXT
     )`);
     await run('CREATE UNIQUE INDEX IF NOT EXISTS idx_products_name ON products(name COLLATE NOCASE)');
-    await run("CREATE UNIQUE INDEX IF NOT EXISTS idx_products_sku ON products(sku COLLATE NOCASE) WHERE sku <> ''");
+    // Note: the `sku` column now holds an HSN/SAC code, which is NOT unique
+    // (many products legitimately share the same HSN/SAC), so no unique index.
 
     await run(`CREATE TABLE IF NOT EXISTS payments (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -121,6 +125,10 @@ function createStore(driver) {
     if (!cols.some((c) => c.name === 'export_invoice')) {
       await run('ALTER TABLE invoices ADD COLUMN export_invoice INTEGER DEFAULT 0');
     }
+    // Migration: invoice-level discount amount.
+    if (!cols.some((c) => c.name === 'discount')) {
+      await run('ALTER TABLE invoices ADD COLUMN discount REAL DEFAULT 0');
+    }
 
     // Migration: invoice layout options and QR code.
     const ccols = (await all('PRAGMA table_info(company)')).map((c) => c.name);
@@ -137,6 +145,11 @@ function createStore(driver) {
     if (!icols.includes('product_id')) {
       await run('ALTER TABLE invoice_items ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL');
     }
+    // Migration: per-line HSN/SAC code and per-line discount amount.
+    if (!icols.includes('hsn')) await run("ALTER TABLE invoice_items ADD COLUMN hsn TEXT DEFAULT ''");
+    if (!icols.includes('discount')) await run('ALTER TABLE invoice_items ADD COLUMN discount REAL DEFAULT 0');
+    // Migration: HSN/SAC codes are not unique, so drop the old unique SKU index if present.
+    await run('DROP INDEX IF EXISTS idx_products_sku');
     // Speeds up the product list's "used in invoices" count and product deletes.
     await run('CREATE INDEX IF NOT EXISTS idx_items_product ON invoice_items(product_id)');
     // Speeds up the invoice list/dashboard date filters at thousands of invoices.
@@ -162,16 +175,13 @@ function createStore(driver) {
     const price = round2(input.sales_price);
     if (!name) throw new Error('Product name is required.');
     if (name.length > 200) throw new Error('Product name is too long (max 200 characters).');
-    if (sku.length > 64) throw new Error('SKU is too long (max 64 characters).');
+    if (sku.length > 64) throw new Error('HSN/SAC code is too long (max 64 characters).');
     if (!Number.isFinite(price) || price < 0) throw new Error('Sales price must be 0 or more.');
 
     const id = input.id ? Number(input.id) : null;
     const dupName = await get('SELECT id FROM products WHERE name = ? COLLATE NOCASE AND id IS NOT ?', [name, id]);
     if (dupName) throw new Error(`A product named "${name}" already exists.`);
-    if (sku) {
-      const dupSku = await get('SELECT name FROM products WHERE sku = ? COLLATE NOCASE AND id IS NOT ?', [sku, id]);
-      if (dupSku) throw new Error(`SKU "${sku}" is already used by "${dupSku.name}".`);
-    }
+    // HSN/SAC codes are shared by many products, so they are not required to be unique.
 
     if (id) {
       const res = await run(
@@ -277,24 +287,29 @@ function createStore(driver) {
     // Export / international invoices carry no GST at all.
     const exportInvoice = input.export_invoice ? 1 : 0;
     const taxMode = input.tax_mode === 'line' ? 'line' : 'invoice';
+    // First pass: per-line gross, line discount and the taxable value after the line discount.
     const items = (input.items || [])
       .filter((it) => String(it.product_name || '').trim())
       .map((it, i) => {
         const unitPrice = round2(it.unit_price || 0);
         const qty = Number(it.qty) || 0;
         const subtotal = round2(unitPrice * qty);
+        let discount = round2(it.discount || 0);
+        if (discount < 0) discount = 0;
+        if (discount > subtotal) discount = subtotal;      // a line discount cannot exceed the line
+        const taxableLine = round2(subtotal - discount);
         const taxRate = exportInvoice ? 0 : (taxMode === 'line' ? Number(it.tax_rate) || 0 : 0);
-        const taxAmount = round2((subtotal * taxRate) / 100);
         return {
           sort: i,
           product_name: String(it.product_name).trim(),
           description: String(it.description || '').trim(),
+          hsn: String(it.hsn || '').trim(),
           unit_price: unitPrice,
           qty,
           subtotal,
+          discount,
+          taxableLine,
           tax_rate: taxRate,
-          tax_amount: taxAmount,
-          total: round2(subtotal + taxAmount),
           product_id: Number(it.product_id) > 0 ? Number(it.product_id) : null,
         };
       });
@@ -306,19 +321,45 @@ function createStore(driver) {
     }
 
     const subtotal = round2(items.reduce((s, it) => s + it.subtotal, 0));
+    const afterLine = round2(items.reduce((s, it) => s + it.taxableLine, 0)); // subtotal - all line discounts
+    let invoiceDiscount = round2(input.discount || 0);
+    if (invoiceDiscount < 0) invoiceDiscount = 0;
+    if (invoiceDiscount > afterLine) invoiceDiscount = afterLine;             // cannot exceed the taxable amount
+    const taxableBase = round2(afterLine - invoiceDiscount);
+
+    // Apportion the invoice-level discount across lines (proportional to each line's taxable value)
+    // so GST stays correct per rate. The last line absorbs any rounding remainder.
+    let allocatedNet = 0;
+    items.forEach((it, idx) => {
+      let net;
+      if (idx === items.length - 1 || afterLine <= 0) {
+        net = round2(taxableBase - allocatedNet);
+      } else {
+        const share = it.taxableLine / afterLine;
+        net = round2(it.taxableLine - invoiceDiscount * share);
+      }
+      it.net_taxable = net;
+      it.tax_amount = round2((net * it.tax_rate) / 100);
+      it.total = round2(net + it.tax_amount);
+      allocatedNet = round2(allocatedNet + net);
+      delete it.taxableLine;
+      delete it.net_taxable;
+    });
+
     const taxRate = exportInvoice ? 0 : (taxMode === 'invoice' ? Number(input.tax_rate) || 0 : 0);
     const taxTotal = exportInvoice
       ? 0
       : taxMode === 'line'
         ? round2(items.reduce((s, it) => s + it.tax_amount, 0))
-        : round2((subtotal * taxRate) / 100);
-    const raw = round2(subtotal + taxTotal);
+        : round2((taxableBase * taxRate) / 100);
+    const raw = round2(taxableBase + taxTotal);
     const grand = roundOffEnabled ? Math.round(raw) : raw;
 
     return {
       tax_mode: taxMode,
       tax_rate: taxRate,
       export_invoice: exportInvoice,
+      discount: invoiceDiscount,
       subtotal,
       tax_total: taxTotal,
       round_off: round2(grand - raw),
@@ -331,10 +372,10 @@ function createStore(driver) {
     for (const it of items) {
       await run(
         `INSERT INTO invoice_items
-          (invoice_id, sort, product_name, description, unit_price, qty, subtotal, tax_rate, tax_amount, total, product_id)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        [invoiceId, it.sort, it.product_name, it.description, it.unit_price, it.qty,
-          it.subtotal, it.tax_rate, it.tax_amount, it.total, it.product_id]
+          (invoice_id, sort, product_name, description, hsn, unit_price, qty, subtotal, discount, tax_rate, tax_amount, total, product_id)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [invoiceId, it.sort, it.product_name, it.description, it.hsn || '', it.unit_price, it.qty,
+          it.subtotal, it.discount || 0, it.tax_rate, it.tax_amount, it.total, it.product_id]
       );
     }
   }
@@ -355,6 +396,7 @@ function createStore(driver) {
         calc.tax_rate,
         input.igst ? 1 : 0,
         calc.export_invoice,
+        calc.discount,
         calc.subtotal,
         calc.tax_total,
         calc.round_off,
@@ -374,7 +416,7 @@ function createStore(driver) {
         await run(
           `UPDATE invoices SET invoice_date=?, customer_name=?, customer_phone=?, customer_address=?,
              customer_email=?, customer_gstin=?, tax_mode=?, tax_rate=?, igst=?, export_invoice=?,
-             subtotal=?, tax_total=?, round_off=?,
+             discount=?, subtotal=?, tax_total=?, round_off=?,
              grand_total=?, notes=?, updated_at=datetime('now','localtime')
            WHERE id = ?`,
           [...header, input.id]
@@ -397,9 +439,9 @@ function createStore(driver) {
       const { lastID } = await run(
         `INSERT INTO invoices (invoice_date, customer_name, customer_phone, customer_address,
            customer_email, customer_gstin, tax_mode, tax_rate, igst, export_invoice,
-           subtotal, tax_total, round_off, grand_total,
+           discount, subtotal, tax_total, round_off, grand_total,
            notes, invoice_no)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [...header, invoiceNo]
       );
       await insertItems(lastID, calc.items);

@@ -27,3 +27,19 @@ body.m-fit #sheet { zoom: var(--fit, 1); padding: 10px 0; }
   padding: 11px 18px; border: 0; border-radius: 24px; background: #1f5fbf; color: #fff;
   font: 600 15px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.3);
 }
+
+/* ---- tutorial: one card per row on phones */
+@media (max-width: 900px) {
+  .is-mobile .cards, .is-mobile .compare { grid-template-columns: 1fr; }
+}
+
+/* ---- easy, single-tap buttons on overlay pages */
+.is-mobile button, .is-mobile a, .is-mobile summary { touch-action: manipulation; }
+.is-mobile .toolbar button { min-height: 44px; transition: transform .1s; }
+.is-mobile button:active { transform: scale(.96); }
+
+@media (max-width: 900px) {
+  .is-mobile .toc { border-right: 0; border-bottom: 1px solid #e6eaf1; }
+  .is-mobile .toc nav a { background: #f2f4f8; }
+  .is-mobile .toc nav a.active { background: #eaf1ff; }
+}

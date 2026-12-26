@@ -179,3 +179,8 @@ table.items td.st-due { color: #b42727; font-weight: 600; }
   .thermal { box-shadow: none; margin: 0; width: 72mm; padding: 2mm 0; }
   table.items tr { page-break-inside: avoid; }
 }
+
+/* Clean white toolbar (screen only; the printed page is unchanged) */
+.toolbar { background: #fff; color: #101828; border-bottom: 1px solid #e6eaf1; }
+.toolbar button { background: #fff; color: #101828; border-color: #d9dfe8; border-radius: 10px; }
+.toolbar button.primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }

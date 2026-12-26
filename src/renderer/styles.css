@@ -13,6 +13,8 @@
 }
 
 * { box-sizing: border-box; }
+/* `display` rules below (flex labels and rows) must never beat the hidden attribute. */
+[hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
   display: flex;
@@ -103,12 +105,14 @@ th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; p
 td { padding: 4px 6px; border-bottom: 1px solid #eef1f5; vertical-align: middle; }
 .items input, .items select { padding: 6px 7px; }
 .c-sn { width: 34px; text-align: center; }
-.c-num { width: 120px; text-align: right; }
-.c-qty { width: 80px; }
+.c-num { width: 110px; text-align: right; }
+.c-qty { width: 72px; }
+.c-hsn { width: 96px; }
 .c-tax { width: 90px; }
 .c-del { width: 36px; }
 td.c-num { font-variant-numeric: tabular-nums; }
 .items td.c-num input { text-align: right; }
+.items td.c-hsn input { text-transform: uppercase; }
 .items .calc { text-align: right; padding-right: 10px; font-variant-numeric: tabular-nums; }
 .del-btn { border: 0; background: none; color: var(--danger); cursor: pointer; font-size: 18px; line-height: 1; }
 #btnAddRow { margin-top: 10px; }
@@ -124,6 +128,8 @@ body.mode-export .invoice-only { display: none; }
 .totals .row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; gap: 12px; }
 .totals .row select { width: 110px; }
 .totals .row b { font-variant-numeric: tabular-nums; }
+.totals .disc-row input { width: 110px; text-align: right; padding: 5px 7px; font-variant-numeric: tabular-nums; }
+#tItemDisc { color: var(--danger); }
 .totals .grand { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; font-size: 18px; }
 .totals .grand b { color: var(--primary); }
 .words { font-size: 12px; color: var(--muted); margin-top: 6px; font-style: italic; }
@@ -536,3 +542,107 @@ body.is-unlicensed .prod-menu { display: none; }
   .h-actions { grid-template-columns: repeat(3, 1fr); }
 }
 @keyframes h-fade-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Invoices list: keep numbers, dates and mobiles on one line (desktop) ---------- */
+@media (min-width: 901px) {
+  #view-list .card { overflow-x: auto; }
+  #view-list .list th, #view-list .list td { white-space: nowrap; padding-left: 4px; padding-right: 4px; }
+  #view-list .list tbody td:nth-child(4) { white-space: normal; min-width: 100px; }
+  #view-list .list .btn.small { padding: 5px 7px; }
+}
+
+/* ====================================================================== Clean white theme */
+:root { --bg: #f6f8fb; --border: #e6eaf1; --text: #101828; --muted: #667085; --radius: 14px; --side: #fff; --side-text: #475467; }
+.ic { flex-shrink: 0; }
+.card, .preview-panel { border-color: var(--border); box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+.card h2 { font-weight: 650; }
+input, select, textarea { border-color: #d9dfe8; border-radius: 10px; }
+.btn { border-radius: 10px; border-color: #d9dfe8; transition: background .15s, transform .1s; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.view-head h1 { font-size: 24px; letter-spacing: -.3px; }
+th { border-bottom-color: var(--border); }
+dialog { border-radius: 18px; }
+.lock-screen, .license-screen { background: var(--bg); }
+.lock-card, .license-card { border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 10px 30px rgba(16,24,40,.07); }
+.keypad button { background: #fff; border-radius: 999px; }
+
+/* Home: white hero, one blue button */
+.h-hero { background: #fff; color: var(--text); border: 1px solid var(--border); box-shadow: none; border-radius: 18px; }
+.h-hero::after { display: none; }
+.h-hello small, .h-hello span, .h-today small, .h-today span { color: var(--muted); opacity: 1; }
+.h-logo { border: 1px solid var(--border); }
+.h-cta { background: var(--primary); color: #fff; box-shadow: none; }
+.h-cta:hover { background: var(--primary-dark); }
+.h-stat, .h-actions button, .h-inv, .h-empty { border: 1px solid var(--border); }
+#view-home { --shadow: none; }
+.h-stat:hover, .h-actions button:hover, .h-inv:hover { box-shadow: 0 4px 14px rgba(16,24,40,.07); transform: none; border-color: #c9d6ee; }
+.h-ico.blue { color: #1f5fbf; } .h-ico.green { color: #15803d; } .h-ico.amber { color: #b56d00; }
+.h-ico.violet { color: #6d4bd0; } .h-ico.teal { color: #0f766e; } .h-ico.slate { color: #475467; }
+.h-av { background: #eef3fc; }
+
+/* Desktop layout: navigation across the top, content centred below */
+@media (min-width: 901px) {
+  body { flex-direction: column; }
+  .sidebar {
+    width: 100%; height: 64px; flex-direction: row; align-items: center; gap: 12px; padding: 0 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { border: 0; padding: 0; color: var(--text); max-width: 220px; }
+  .brand img { width: 32px; height: 32px; }
+  .brand .company-name { color: var(--muted); }
+  .sidebar nav { flex-direction: row; padding: 0; gap: 4px; margin: 0 auto; }
+  .nav-btn { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; white-space: nowrap; font-weight: 500; }
+  .nav-btn:hover { background: #f2f4f8; }
+  .nav-btn.active { background: #eaf1ff; color: var(--primary); font-weight: 650; }
+  .lock-btn { display: flex; align-items: center; gap: 6px; margin: 0; background: #fff; border-color: var(--border); border-radius: 999px; white-space: nowrap; }
+  .lock-btn:hover { background: #f2f4f8; color: var(--text); }
+  .sidebar-foot { display: none; }
+  main { min-height: 0; padding: 24px 32px; }
+  .view { max-width: 1280px; margin: 0 auto; }
+  .preview-panel { max-height: calc(100vh - 175px); }
+
+  .list th, .list td { padding-top: 10px; padding-bottom: 10px; }
+  .list th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+  #view-list .list th, #view-list .list td { padding-left: 8px; padding-right: 8px; }
+  .filters input, .filters select { height: 38px; }
+
+  .h-hero { padding: 26px 30px; }
+  .h-stat b { font-size: 22px; }
+  .h-cols { grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); }
+  .h-cols > div:last-child { order: -1; }
+  .h-actions { grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 901px) and (max-width: 1160px) {
+  .brand-text, .nav-btn .ic, .lock-btn span { display: none; }
+  .sidebar { padding: 0 12px; }
+  .nav-btn { padding: 9px 10px; }
+}
+@media (min-width: 1360px) {
+  .sidebar-foot { display: block; order: 1; margin: 0; padding: 0 8px 0 0; color: var(--muted); }
+  .lock-btn { order: 2; }
+}
+/* New Invoice on wide windows: form on the left, bill summary stays in view on the right */
+@media (min-width: 1150px) {
+  body:not(.mode-line) #view-invoice.active { display: grid; grid-template-columns: minmax(0, 1fr) 330px; column-gap: 16px; align-content: start; }
+  body:not(.mode-line) #view-invoice > .view-head { grid-column: 1 / -1; }
+  body:not(.mode-line) #view-invoice > .card { grid-column: 1; }
+  body:not(.mode-line) #view-invoice > .bottom { display: contents; }
+  body:not(.mode-line) #view-invoice .bottom > .left-col { grid-column: 1; }
+  body:not(.mode-line) #view-invoice .bottom > .totals { grid-column: 2; grid-row: 2 / span 3; align-self: start; position: sticky; top: 0; }
+}
+/* per-line tax adds columns, so the summary moves to the side only on large screens */
+@media (min-width: 1500px) {
+  body.mode-line #view-invoice.active { display: grid; grid-template-columns: minmax(0, 1fr) 330px; column-gap: 16px; align-content: start; }
+  body.mode-line #view-invoice > .view-head { grid-column: 1 / -1; }
+  body.mode-line #view-invoice > .card { grid-column: 1; }
+  body.mode-line #view-invoice > .bottom { display: contents; }
+  body.mode-line #view-invoice .bottom > .left-col { grid-column: 1; }
+  body.mode-line #view-invoice .bottom > .totals { grid-column: 2; grid-row: 2 / span 3; align-self: start; position: sticky; top: 0; }
+}
+@media (min-width: 901px) {
+  #view-invoice .name-cell { min-width: 160px; }
+  #view-invoice .items th, #view-invoice .items td { padding-left: 3px; padding-right: 3px; }
+  #view-invoice .items .c-hsn { width: 80px; }
+  #view-invoice .items .c-num { width: 92px; }
+  body.mode-line #view-invoice .items .c-num { width: 82px; }
+}
