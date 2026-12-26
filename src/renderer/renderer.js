@@ -64,7 +64,14 @@ function showView(name) {
   if (name === 'products') loadProducts().then(renderProducts);
   closeMenu();
 }
-$$('.nav-btn').forEach((b) => b.addEventListener('click', () => showView(b.dataset.view)));
+$$('.nav-btn').forEach((b) => b.addEventListener('click', async () => {
+  // "New Invoice" while an existing invoice is open starts a blank one (asks first if there are unsaved edits).
+  if (b.dataset.view === 'invoice' && state.editingId) {
+    if (invoiceFormDirty() && !await confirmDialog('Discard unsaved changes to this invoice?', { okText: 'Discard', danger: true })) return;
+    resetInvoice();
+  }
+  showView(b.dataset.view);
+}));
 
 // ---------------------------------------------------------------- home dashboard
 function goTo(where) {
@@ -599,6 +606,14 @@ $('#btnResetInvoice').addEventListener('click', async () => {
   resetInvoice();
 });
 
+/** Snapshot of everything the user can change on the invoice form, to detect unsaved edits. */
+function invoiceFormSnapshot() {
+  const ids = ['#invDate', '#custName', '#custPhone', '#custAddress', '#custEmail', '#custGstin', '#invNotes', '#invTaxRate', '#invDiscount'];
+  return JSON.stringify([ids.map((s) => $(s).value), $('#invIgst').checked, $('#invExport').checked, readItems()]);
+}
+let invoiceSavedSnapshot = '';
+function invoiceFormDirty() { return invoiceFormSnapshot() !== invoiceSavedSnapshot; }
+
 async function editInvoice(id) {
   try {
     const inv = await api.getInvoice(id);
@@ -629,6 +644,7 @@ async function editInvoice(id) {
     $('#payEditInfo').innerHTML =
       `<p>${statusPill(inv.status)} &nbsp; Paid <b>₹ ${fmt(inv.amount_paid)}</b> · Balance <b>₹ ${fmt(inv.balance)}</b></p>`;
     showView('invoice');
+    invoiceSavedSnapshot = invoiceFormSnapshot();
     // Populate / refresh the Prev-Next list only if we don't already know this invoice's place.
     if (invNavIds.indexOf(inv.id) < 0) await refreshInvoiceNav();
     else updateInvoiceNav();
@@ -682,8 +698,10 @@ async function saveInvoice(andPrint) {
     const id = await api.saveInvoice(payload);
     state.company = await api.getCompany(); // next_invoice_no has advanced
     toast(state.editingId ? 'Invoice updated.' : 'Invoice saved.');
+    // Stay on the saved invoice (reloaded in edit mode) instead of jumping to a blank New Invoice.
+    // Use "New" / the reset button to start the next invoice.
+    await editInvoice(id);
     if (andPrint) await api.previewInvoice(id);
-    resetInvoice();
   } catch (e) {
     toast(e.message, true);
   } finally {
